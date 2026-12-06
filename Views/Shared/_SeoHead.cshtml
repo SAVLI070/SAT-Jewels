@@ -20,7 +20,10 @@
 <link rel="canonical" href="@canonicalUrl" />
 
 <!-- SSL Security & HTTPS Enforcement -->
+@if (!Context.Request.Host.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) && Context.Request.Host.Host != "127.0.0.1")
+{
 <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests" />
+}
 
 <!-- Google Search Console Site Verification -->
 <meta name="google-site-verification" content="@googleVerificationCode" />

@@ -223,7 +223,7 @@
       <!-- Navigation / Reservation Timer Bar -->
       <div class="w-full bg-surface-container-lowest py-3">
         <div class="max-w-[1180px] mx-auto px-6 flex items-center justify-end">
-          <div class="flex items-center gap-3">
+          <div class="flex items-center gap-3" id="cartReservationPillWrap">
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container font-label-caps text-label-caps text-tertiary">
               <span class="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse"></span>
               <span id="reservationTimer">Cart Vault Reserved (14:32 remaining)</span>
@@ -239,7 +239,7 @@
         <div class="space-y-6 mb-10">
           <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
-              <div class="flex items-center gap-2 mb-2">
+              <div class="flex items-center gap-2 mb-2" id="cartOrderRefRow">
                 <span class="font-label-caps text-label-caps uppercase tracking-widest text-primary">Private Client Reservation</span>
                 <span class="text-outline-variant">•</span>
                 <span class="font-label-caps text-label-caps uppercase tracking-wider text-on-surface-variant">Order Ref #SJ-2026-9481</span>
@@ -258,7 +258,7 @@
           </div>
 
           <!-- 3-Step Checkout Milestone Ribbon -->
-          <div class="p-4 rounded-xl bg-surface-container-low shadow-sm">
+          <div class="p-4 rounded-xl bg-surface-container-low shadow-sm" id="cartStepperRibbon">
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
               <!-- Step 1 -->
               <div class="flex items-center gap-3">
@@ -804,53 +804,53 @@
         <div class="space-y-4">
           <h4 class="font-label-caps text-label-caps text-primary tracking-widest uppercase">Company</h4>
           <ul class="space-y-2.5">
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/About">About Us</a></li>
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/FAQ">FAQ's</a></li>
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Contact">Contact Us</a></li>
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Reviews">Customer Reviews</a></li>
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/DeveloperInfo">Developer Info</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Home/About">About Us</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Home/Faq">FAQ's</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="mailto:satjewels31@gmail.com">Contact Us</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Home/Index#reviews">Customer Reviews</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Home/About">Developer Info</a></li>
           </ul>
         </div>
         <div class="space-y-4">
           <h4 class="font-label-caps text-label-caps text-primary tracking-widest uppercase">Policies</h4>
           <ul class="space-y-2.5">
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Privacy">Privacy Policy</a></li>
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/PaymentPolicy">Payment Policy</a></li>
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/RefundPolicy">Refund Policy</a></li>
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/ShippingPolicy">Shipping Policy</a></li>
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Terms">Terms of Service</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Home/PrivacyPolicy">Privacy Policy</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Home/PaymentPolicy">Payment Policy</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Home/RefundPolicy">Refund Policy</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Home/ShippingPolicy">Shipping Policy</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Home/TermsOfService">Terms of Service</a></li>
           </ul>
         </div>
         <div class="space-y-4">
           <h4 class="font-label-caps text-label-caps text-primary tracking-widest uppercase">Lab Grown Diamonds</h4>
           <ul class="space-y-2.5">
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Product?cat=lab-diamonds">All Hip Hop Lab Grown Diamonds</a></li>
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Product?cat=pendants">Lab Grown Diamond Pendants</a></li>
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Product?cat=cuban-chains">Custom Lab Grown Cuban Chains</a></li>
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Product?cat=fine-jewelry">All Lab Grown Fine Jewelry</a></li>
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Product?cat=rings">All Lab Grown Diamond Ring</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Product/Category?id=5">All Hip Hop Lab Grown Diamonds</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Product/Category?id=6">Lab Grown Diamond Pendants</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Product/Category?id=5">Custom Lab Grown Cuban Chains</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Product/Category?id=7">All Lab Grown Fine Diamonds</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Product/Category?id=1">All Lab Grown Diamond Ring</a></li>
           </ul>
         </div>
         <div class="space-y-4">
           <h4 class="font-label-caps text-label-caps text-primary tracking-widest uppercase">Shop by Shape</h4>
           <ul class="space-y-2.5">
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Product?shape=dutch-marquise">Dutch Marquise Cut Jewelry</a></li>
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Product?shape=round">Round Cut Jewelry</a></li>
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Product?shape=marquise">Marquise Cut Jewelry</a></li>
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Product?shape=cushion">Cushion Cut Jewelry</a></li>
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Product?shape=emerald">Emerald Cut Jewelry</a></li>
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Product?shape=antiques">Antiques Cut Jewelry</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Product/Category?id=1&shape=Marquise">Dutch Marquise Cut Jewelry</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Product/Category?id=1&shape=Round">Round Cut Jewelry</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Product/Category?id=1&shape=Marquise">Marquise Cut Jewelry</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Product/Category?id=1&shape=Cushion">Cushion Cut Jewelry</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Product/Category?id=1&shape=Emerald">Emerald Cut Jewelry</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Product/Category?id=1&shape=Asscher">Antiques Cut Jewelry</a></li>
           </ul>
         </div>
         <div class="space-y-4">
           <h4 class="font-label-caps text-label-caps text-primary tracking-widest uppercase">Resources / Education</h4>
           <ul class="space-y-2.5">
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Blog">The Blog</a></li>
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/RingSizeGuide">Find Your Ring Size</a></li>
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/JewelryCare">Jewelry Care</a></li>
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/OrderProcess">Order Process</a></li>
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/DiamondSizeChart">Diamond Size Chart</a></li>
-            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/MoissaniteVsDiamond">Moissanite vs Diamond</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Home/Blog">The Blog</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Home/RingSizeGuide">Find Your Ring Size</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Home/JewelryCare">Jewelry Care</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Home/OrderProcess">Order Process</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Home/DiamondSizeChart">Diamond Size Chart</a></li>
+            <li class="leading-none"><a class="font-body-sm text-body-sm text-on-surface-variant hover:text-primary transition-colors block py-0.5" href="/Home/MoissaniteVsDiamondSizeChart">Moissanite vs Diamond</a></li>
           </ul>
         </div>
       </div>
@@ -1104,12 +1104,27 @@
           if (itemsPriceEl) itemsPriceEl.textContent = '$0.00 USD';
           if (totalDisplay) totalDisplay.textContent = '$0.00 USD';
           if (bannerSubtotal) bannerSubtotal.textContent = '$0.00 USD';
+          if (giaCheckbox) { giaCheckbox.checked = false; giaCheckbox.disabled = true; }
+          if (giaRow) { giaRow.classList.add('hidden'); giaRow.classList.remove('flex'); }
+          const resWrap = document.getElementById('cartReservationPillWrap');
+          if (resWrap) resWrap.classList.add('hidden');
+          const refRow = document.getElementById('cartOrderRefRow');
+          if (refRow) refRow.classList.add('hidden');
+          const stepperEl = document.getElementById('cartStepperRibbon');
+          if (stepperEl) stepperEl.classList.add('hidden');
           const stickyBarEmpty = document.getElementById('mobileStickyPaymentBar');
           if (stickyBarEmpty) stickyBarEmpty.style.display = 'none';
           currentCartTotal = 0;
           currentRawItemsTotal = 0;
           return;
         }
+        const resWrapActive = document.getElementById('cartReservationPillWrap');
+        if (resWrapActive) resWrapActive.classList.remove('hidden');
+        const refRowActive = document.getElementById('cartOrderRefRow');
+        if (refRowActive) refRowActive.classList.remove('hidden');
+        const stepperActive = document.getElementById('cartStepperRibbon');
+        if (stepperActive) stepperActive.classList.remove('hidden');
+        if (giaCheckbox) giaCheckbox.disabled = false;
 
         let rawTotal = 0;
         let html = '';
@@ -1223,6 +1238,19 @@
 
     function toggleGiaHardcopy(el) {
       const checkbox = document.getElementById('gia-checkbox');
+      const items = getActiveCartItems();
+      if (!items || items.length === 0) {
+        if (checkbox) checkbox.checked = false;
+        currentCartTotal = 0;
+        const zeroStr = '$0.00 USD';
+        const td = document.getElementById('order-summary-total');
+        if (td) td.textContent = zeroStr;
+        const tb = document.getElementById('banner-subtotal-display');
+        if (tb) tb.textContent = zeroStr;
+        const gr = document.getElementById('summary-gia-row');
+        if (gr) { gr.classList.add('hidden'); gr.classList.remove('flex'); }
+        return;
+      }
       const isChecked = checkbox ? checkbox.checked : false;
       localStorage.setItem('sat_cart_physical_cert', isChecked ? 'true' : 'false');
       

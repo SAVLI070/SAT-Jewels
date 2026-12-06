@@ -147,7 +147,9 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.Cookie.HttpOnly = true;
         options.Cookie.IsEssential = true;
         options.Cookie.SameSite = SameSiteMode.Lax;
-        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+            ? CookieSecurePolicy.SameAsRequest
+            : CookieSecurePolicy.Always;
         options.Cookie.Expiration = null;
         options.ExpireTimeSpan = TimeSpan.FromDays(7);
         options.SlidingExpiration = true;
@@ -253,8 +255,28 @@ using (var scope = app.Services.CreateScope())
                 ""review_text"" text NOT NULL,
                 ""is_verified_buyer"" boolean NOT NULL DEFAULT true,
                 ""status"" text NOT NULL DEFAULT 'Approved',
+                ""photo_url"" text,
+                ""avatar_url"" text,
                 ""created_at"" timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 CONSTRAINT ""PK_product_reviews"" PRIMARY KEY (""id"")
+            );
+            ALTER TABLE ""product_reviews"" ADD COLUMN IF NOT EXISTS ""photo_url"" text;
+            ALTER TABLE ""product_reviews"" ADD COLUMN IF NOT EXISTS ""avatar_url"" text;
+
+            CREATE TABLE IF NOT EXISTS ""custom_ring_inquiries"" (
+                ""id"" serial NOT NULL,
+                ""full_name"" text NOT NULL,
+                ""email"" text NOT NULL,
+                ""phone"" text NOT NULL,
+                ""category"" text NOT NULL DEFAULT 'Engagement Ring',
+                ""metal_preference"" text,
+                ""ring_size"" text,
+                ""target_budget"" text,
+                ""details"" text,
+                ""image_url"" text,
+                ""status"" text NOT NULL DEFAULT 'New',
+                ""created_at"" timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT ""PK_custom_ring_inquiries"" PRIMARY KEY (""id"")
             );
             ALTER TABLE ""products"" ADD COLUMN IF NOT EXISTS ""is_active"" boolean NOT NULL DEFAULT true;
 
@@ -418,12 +440,15 @@ else
     app.UseHsts();
 }
 
-// 3. Enforce SSL / HTTPS Redirection (ForwardedProto from ALB/Cloudflare aware)
+// 3. Enforce SSL / HTTPS Redirection in production (skip localhost/loopback)
 app.Use(async (context, next) =>
 {
+    var host = context.Request.Host.Host;
+    bool isLocalHost = string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase) ||
+                       host == "127.0.0.1" || host == "::1";
     var isHttps = context.Request.IsHttps || 
                   string.Equals(context.Request.Headers["X-Forwarded-Proto"], "https", StringComparison.OrdinalIgnoreCase);
-    if (!isHttps && 
+    if (!app.Environment.IsDevelopment() && !isLocalHost && !isHttps && 
         !context.Request.Path.StartsWithSegments("/health", StringComparison.OrdinalIgnoreCase) &&
         !context.Request.Path.StartsWithSegments("/_health", StringComparison.OrdinalIgnoreCase))
     {
@@ -470,13 +495,20 @@ app.Use(async (context, next) =>
             context.Response.Headers["Expires"] = "-1";
         }
 
-        context.Response.Headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload";
+        var host = context.Request.Host.Host;
+        bool isLocal = string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase) || host == "127.0.0.1";
+        if (!isLocal)
+        {
+            context.Response.Headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload";
+        }
         context.Response.Headers["X-Content-Type-Options"] = "nosniff";
         context.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
         context.Response.Headers["X-XSS-Protection"] = "1; mode=block";
         context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
         context.Response.Headers["Permissions-Policy"] = "geolocation=(), camera=(), microphone=()";
-        context.Response.Headers["Content-Security-Policy"] = "default-src 'self' https: data: wss: ws: 'unsafe-inline' 'unsafe-eval'; connect-src 'self' https: wss: ws: data:; upgrade-insecure-requests;";
+        context.Response.Headers["Content-Security-Policy"] = isLocal
+            ? "default-src 'self' http: https: data: wss: ws: 'unsafe-inline' 'unsafe-eval'; connect-src 'self' http: https: wss: ws: data:;"
+            : "default-src 'self' https: data: wss: ws: 'unsafe-inline' 'unsafe-eval'; connect-src 'self' https: wss: ws: data:; upgrade-insecure-requests;";
         return Task.CompletedTask;
     });
     await next();

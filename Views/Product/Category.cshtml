@@ -28,7 +28,7 @@
     string OptimizeImg(string? url, int width = 800) {
         if (string.IsNullOrWhiteSpace(url)) return "/assets/ring_1.jpg";
         if (url.Contains("res.cloudinary.com") && !url.Contains("f_auto")) {
-            return url.Replace("/upload/", $"/upload/f_auto,q_auto,w_{width},c_limit/");
+            return url.Replace("/upload/", $"/upload/f_auto/q_auto/w_{width}/");
         }
         return url;
     }
@@ -773,6 +773,21 @@
       gap: 24px;
       margin-bottom: 60px;
     }
+    @@media (max-width: 1180px) {
+      .product-grid-4col {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 18px;
+      }
+    }
+    @@media (max-width: 900px) {
+      .product-grid-4col {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px;
+      }
+      .product-info-body {
+        padding: 14px;
+      }
+    }
     @@media (max-width: 768px) {
       .cat-container {
         padding: 0 16px !important;
@@ -980,7 +995,8 @@
     }
     .btn-buy-now {
       flex: 1;
-      padding: 12px 10px;
+      min-width: 0;
+      padding: 12px 8px;
       background: linear-gradient(135deg, #d4b878 0%, #b8944d 100%);
       color: #06070a;
       border: none;
@@ -1044,15 +1060,16 @@
       gap: 8px;
       margin-top: auto;
       width: 100%;
+      box-sizing: border-box;
     }
     .product-card-actions .btn-add-cart {
       flex: 1;
       margin-top: 0;
     }
     .btn-card-cart, .btn-card-wishlist {
-      width: 44px;
-      height: 44px;
-      min-width: 44px;
+      width: 40px;
+      height: 40px;
+      min-width: 40px;
       border-radius: 8px;
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid rgba(212, 184, 120, 0.35);
@@ -1276,7 +1293,14 @@
       {
         <h1 class="cat-redir-title">Swiss Precision &amp; Bespoke Luxury Watches</h1>
         <p class="cat-redir-desc">
-          Explore our prestigious collection of Swiss automatic mechanical timepieces and diamond-encrusted watches. Masterfully assembled with scratch-resistant sapphire crystal, hand-finished cases, and chronometer-grade movements.
+          Explore our prestigious collection of Swiss and Japanese automatic mechanical timepieces and diamond-encrusted watches. Masterfully assembled with scratch-resistant sapphire crystal, hand-finished cases, and precision movements.
+        </p>
+      }
+      else if (categoryId.ToString() == "7" || catNameLower.Contains("diamond"))
+      {
+        <h1 class="cat-redir-title">Certified Loose Lab Grown Diamonds</h1>
+        <p class="cat-redir-desc">
+          Explore IGI &amp; GIA certified loose lab-grown diamonds hand-selected for fire, brilliance, and ideal proportions across Round, Oval, Emerald, Radiant, Cushion, Pear, Marquise, Princess, and Asscher cuts.
         </p>
       }
       else
@@ -1462,13 +1486,14 @@
     <div class="product-grid-4col">
       @if (Model != null && Model.Count > 0)
       {
+        var cardIndex = 0;
         foreach (var item in Model)
         {
           var originalPriceUSD = (int)(item.PriceUSD * 1.15m);
           var rawImg = string.IsNullOrEmpty(item.ImageUrl) ? "/assets/ring_1.jpg" : item.ImageUrl;
-          var imgSrc = OptimizeImg(rawImg, 800);
+          var imgSrc = OptimizeImg(rawImg, 550);
           var galList = !string.IsNullOrWhiteSpace(item.GalleryImages) 
-            ? item.GalleryImages.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(s => OptimizeImg(s.Trim(), 800)).Distinct().ToList() 
+            ? item.GalleryImages.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(s => OptimizeImg(s.Trim(), 550)).Distinct().Take(6).ToList() 
             : new List<string> { imgSrc };
           if (!galList.Contains(imgSrc))
           {
@@ -1482,14 +1507,26 @@
                 @foreach (var gImg in galList)
                 {
                   <div class="sat-carousel-slide">
-                    <img src="@gImg" 
-                         alt="@(sIdx == 0 ? item.Name : "")" 
-                         loading="@(sIdx == 0 ? "eager" : "lazy")" 
-                         onload="this.classList.add('loaded'); this.closest('.product-img-wrap')?.classList.add('img-loaded');"
-                         onerror="handleCarouselImgError(this, '@imgSrc')" />
+                    @if (sIdx == 0)
+                    {
+                      <img src="@gImg"
+                           alt="@item.Name"
+                           loading="@(cardIndex < 4 ? "eager" : "lazy")"
+                           onload="this.classList.add('loaded'); this.closest('.product-img-wrap')?.classList.add('img-loaded');"
+                           onerror="handleCarouselImgError(this, '@imgSrc')" />
+                    }
+                    else
+                    {
+                      <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+                           data-src="@gImg"
+                           alt=""
+                           onload="if(this.dataset.srcLoaded) { this.classList.add('loaded'); }"
+                           onerror="handleCarouselImgError(this, '@imgSrc')" />
+                    }
                   </div>
                   sIdx++;
                 }
+                @{ cardIndex++; }
               </a>
               @if (galList.Count > 1)
               {
@@ -1857,11 +1894,17 @@
         });
       }
 
+      function hydrateGalleryImages() {
+        track.querySelectorAll('img[data-src]').forEach(img => {
+          img.dataset.srcLoaded = '1';
+          img.src = img.getAttribute('data-src');
+          img.removeAttribute('data-src');
+        });
+      }
+
       // Preload next images and calmly auto-slide photo by photo to the right when mouse is hovering
       card.addEventListener('mouseenter', () => {
-        track.querySelectorAll('img').forEach(img => {
-          if (img.loading === 'lazy') img.loading = 'eager';
-        });
+        hydrateGalleryImages();
         clearInterval(autoSlideTimer);
         autoSlideTimer = setInterval(() => {
           slideTo(currentIdx + 1);
@@ -1876,7 +1919,8 @@
         const rect = card.getBoundingClientRect();
         const x = e.clientX - rect.left;
         const pct = Math.max(0, Math.min(1, x / rect.width));
-        const targetIdx = Math.floor(pct * count);
+        const slidesCount = track.querySelectorAll('.sat-carousel-slide').length || 1;
+        const targetIdx = Math.floor(pct * slidesCount);
         
         if (targetIdx !== currentIdx) {
           lastMoveTime = now;
@@ -1896,6 +1940,7 @@
       // Mobile Touch Swipe support
       let touchStartX = 0;
       card.addEventListener('touchstart', (e) => {
+        hydrateGalleryImages();
         if (e.touches && e.touches.length > 0) {
           touchStartX = e.touches[0].clientX;
         }

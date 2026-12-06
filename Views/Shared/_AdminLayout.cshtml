@@ -7,7 +7,7 @@
 
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>@title — SAT Jewel Admin</title>
 
   <!-- Favicon / Tab Icons (Golden SJ Emblem) -->
@@ -279,11 +279,16 @@
 
     /* MOBILE & TABLET SLIDE-OVER SIDEBAR RULES (width <= 900px) */
     @@media (max-width: 900px) {
+      html, body {
+        overflow-x: hidden !important;
+      }
+
       body.admin-mobile-active {
         overflow: hidden !important;
       }
 
-      .adm-sidebar {
+      .adm-sidebar,
+      .adm-sidebar.collapsed {
         position: fixed !important;
         top: 0 !important;
         left: 0 !important;
@@ -407,55 +412,55 @@
         }
 
         <!-- 1. Overview -->
-        <a href="/Admin/Index" class="adm-nav-link @(currentAction == "Index" ? "active" : "")">
+        <a href="/Admin/Index" class="adm-nav-link @(currentAction == "Index" ? "active" : "")" title="Overview" aria-label="Overview">
           <i class="fa-solid fa-chart-line"></i>
           <span>Overview</span>
         </a>
 
         <!-- 2. Jewelry Catalog -->
-        <a href="/Admin/Catalog" class="adm-nav-link @(currentAction == "Catalog" ? "active" : "")">
+        <a href="/Admin/Catalog" class="adm-nav-link @(currentAction == "Catalog" ? "active" : "")" title="Jewelry Catalog" aria-label="Jewelry Catalog">
           <i class="fa-solid fa-gem"></i>
           <span>Jewelry Catalog</span>
         </a>
 
         <!-- 3. Publish New Item -->
-        <a href="/Admin/AddProduct" class="adm-nav-link @(currentAction == "AddProduct" ? "active" : "")">
+        <a href="/Admin/AddProduct" class="adm-nav-link @(currentAction == "AddProduct" ? "active" : "")" title="Publish New Item" aria-label="Publish New Item">
           <i class="fa-solid fa-plus-circle"></i>
           <span>Publish New Item</span>
         </a>
 
         <!-- 4. Manage Categories -->
-        <a href="/Admin/Categories" class="adm-nav-link @(currentAction == "Categories" ? "active" : "")">
+        <a href="/Admin/Categories" class="adm-nav-link @(currentAction == "Categories" ? "active" : "")" title="Manage Categories" aria-label="Manage Categories">
           <i class="fa-solid fa-layer-group"></i>
           <span>Manage Categories</span>
         </a>
 
         <!-- 5. Metal & Carat Pricing -->
-        <a href="/Admin/Pricing" class="adm-nav-link @(currentAction == "Pricing" ? "active" : "")">
+        <a href="/Admin/Pricing" class="adm-nav-link @(currentAction == "Pricing" ? "active" : "")" title="Metal & Carat Pricing" aria-label="Metal & Carat Pricing">
           <i class="fa-solid fa-scale-balanced"></i>
           <span>Metal & Carat Pricing</span>
         </a>
 
         <!-- 6. Orders & Tracking -->
-        <a href="/Admin/Orders" class="adm-nav-link @(currentAction == "Orders" ? "active" : "")">
+        <a href="/Admin/Orders" class="adm-nav-link @(currentAction == "Orders" ? "active" : "")" title="Orders & Tracking" aria-label="Orders & Tracking">
           <i class="fa-solid fa-box-open"></i>
           <span>Orders & Tracking</span>
         </a>
 
         <!-- 7. Customer Directory -->
-        <a href="/Admin/Users" class="adm-nav-link @(currentAction == "Users" ? "active" : "")">
+        <a href="/Admin/Users" class="adm-nav-link @(currentAction == "Users" ? "active" : "")" title="Customer Directory" aria-label="Customer Directory">
           <i class="fa-solid fa-users"></i>
           <span>Customer Directory</span>
         </a>
 
         <!-- 8. Customer Reviews -->
-        <a href="/Admin/Reviews" class="adm-nav-link @(currentAction == "Reviews" ? "active" : "")">
+        <a href="/Admin/Reviews" class="adm-nav-link @(currentAction == "Reviews" ? "active" : "")" title="Customer Reviews" aria-label="Customer Reviews">
           <i class="fa-solid fa-star"></i>
           <span>Customer Reviews</span>
         </a>
 
         <!-- 9. Bespoke Requests -->
-        <a href="/Admin/CustomRequests" class="adm-nav-link @(currentAction == "CustomRequests" ? "active" : "")">
+        <a href="/Admin/CustomRequests" class="adm-nav-link @(currentAction == "CustomRequests" ? "active" : "")" title="Bespoke Requests" aria-label="Bespoke Requests">
           <i class="fa-solid fa-wand-magic-sparkles"></i>
           <span>Bespoke Requests</span>
         </a>
@@ -487,11 +492,16 @@
         </div>
 
         <div style="display:flex; align-items:center; gap:16px;">
+          @{
+            var adminName = User.Identity?.Name ?? "SAT Admin";
+            var adminEmail = User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value ?? "admin@satjewel.com";
+            var adminInitial = string.IsNullOrWhiteSpace(adminName) ? "A" : adminName.Trim()[..1].ToUpperInvariant();
+          }
           <div style="display:flex; align-items:center; gap:10px;">
-            <div class="adm-avatar">A</div>
+            <div class="adm-avatar">@adminInitial</div>
             <div class="adm-user-meta">
-              <div style="font-size:13px; font-weight:700; color:#0f172a;">VIP Admin</div>
-              <div style="font-size:11px; color:#64748b;">admin@satjewel.com</div>
+              <div style="font-size:13px; font-weight:700; color:#0f172a;">@adminName</div>
+              <div style="font-size:11px; color:#64748b;">@adminEmail</div>
             </div>
           </div>
           <a href="/Account/Logout" style="color:#ef4444; text-decoration:none; font-size:13px; font-weight:700; display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:6px; background:rgba(239, 68, 68, 0.08); transition:background 0.2s;" onmouseover="this.style.background='rgba(239, 68, 68, 0.16)'" onmouseout="this.style.background='rgba(239, 68, 68, 0.08)'">

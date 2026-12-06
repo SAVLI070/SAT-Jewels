@@ -306,7 +306,7 @@ namespace SAT1.BAL
                         Id = dbr.ReviewId,
                         CustomerName = dbr.CustomerName,
                         AvatarUrl = dbr.AvatarUrl,
-                        PhotoUrl = !string.IsNullOrEmpty(dbr.PhotoUrl) ? dbr.PhotoUrl : "",
+                        PhotoUrl = !string.IsNullOrEmpty(dbr.PhotoUrl) ? CatalogBal.OptimizeCloudinaryUrl(dbr.PhotoUrl, 600) : "",
                         ReviewTitle = dbr.ReviewTitle,
                         ReviewText = dbr.ReviewText,
                         Rating = dbr.Rating,
@@ -328,7 +328,7 @@ namespace SAT1.BAL
                 {
                     Id = 1,
                     CustomerName = "Sophia Montgomery",
-                    PhotoUrl = "https://res.cloudinary.com/ihcs8m6o/image/upload/v1790790014/sat_jewels/reviews/review_unboxing_gold_ring.jpg",
+                    PhotoUrl = CatalogBal.OptimizeCloudinaryUrl("https://res.cloudinary.com/ihcs8m6o/image/upload/v1790790014/sat_jewels/reviews/review_unboxing_gold_ring.jpg", 600),
                     ReviewTitle = "I Received My parcel yesterday night. I am truly in love!",
                     ReviewText = "The ring came out way better than I had envisioned. The packaging, certification, and sparkle under daylight are surreal. Beautiful craftsmanship!",
                     Rating = 5,
@@ -338,7 +338,7 @@ namespace SAT1.BAL
                 {
                     Id = 2,
                     CustomerName = "Alexander Wright",
-                    PhotoUrl = "https://res.cloudinary.com/ihcs8m6o/image/upload/v1790790017/sat_jewels/reviews/review_unboxing_solitaire_box.jpg",
+                    PhotoUrl = CatalogBal.OptimizeCloudinaryUrl("https://res.cloudinary.com/ihcs8m6o/image/upload/v1790790017/sat_jewels/reviews/review_unboxing_solitaire_box.jpg", 600),
                     ReviewTitle = "SAT Jewels are absolutely the best!!!",
                     ReviewText = "I can't say this enough. From customer service to the custom ring build, every step was seamless. My partner couldn't stop crying tears of joy.",
                     Rating = 5,
@@ -348,7 +348,7 @@ namespace SAT1.BAL
                 {
                     Id = 3,
                     CustomerName = "Charlotte Davies",
-                    PhotoUrl = "https://res.cloudinary.com/ihcs8m6o/image/upload/v1790790018/sat_jewels/reviews/review_unboxing_diamond_hand.jpg",
+                    PhotoUrl = CatalogBal.OptimizeCloudinaryUrl("https://res.cloudinary.com/ihcs8m6o/image/upload/v1790790018/sat_jewels/reviews/review_unboxing_diamond_hand.jpg", 600),
                     ReviewTitle = "Absolutely cherish my new solitaire ring!",
                     ReviewText = "The prong setting holds the diamond so securely and the stone cut is pristine. Came with full IGI lab documentation. Exceptional service!",
                     Rating = 5,
@@ -358,7 +358,7 @@ namespace SAT1.BAL
                 {
                     Id = 4,
                     CustomerName = "Liam O'Connor",
-                    PhotoUrl = "https://res.cloudinary.com/ihcs8m6o/image/upload/v1790790019/sat_jewels/reviews/review_unboxing_pave_ring.jpg",
+                    PhotoUrl = CatalogBal.OptimizeCloudinaryUrl("https://res.cloudinary.com/ihcs8m6o/image/upload/v1790790019/sat_jewels/reviews/review_unboxing_pave_ring.jpg", 600),
                     ReviewTitle = "Iconic Classic Tiffany pavé ring - flawless!",
                     ReviewText = "I recently got the Iconic Classic pavé ring. Sizing is spot on, the gold polish is immaculate, and the center stone has zero haze. 10/10 recommend.",
                     Rating = 5,
@@ -368,7 +368,7 @@ namespace SAT1.BAL
                 {
                     Id = 5,
                     CustomerName = "Emma Laurent",
-                    PhotoUrl = "https://res.cloudinary.com/ihcs8m6o/image/upload/v1790790020/sat_jewels/reviews/review_exclusive_regal_star.jpg",
+                    PhotoUrl = CatalogBal.OptimizeCloudinaryUrl("https://res.cloudinary.com/ihcs8m6o/image/upload/v1790790020/sat_jewels/reviews/review_exclusive_regal_star.jpg", 600),
                     ReviewTitle = "Received my customised solitaire - extraordinary brilliance",
                     ReviewText = "Superb attention to detail. The fire and clarity of this piece beats physical luxury stores at a fraction of the retail markup. Will buy again!",
                     Rating = 5,
@@ -378,7 +378,7 @@ namespace SAT1.BAL
                 {
                     Id = 6,
                     CustomerName = "Olivia Harrison",
-                    PhotoUrl = "https://res.cloudinary.com/ihcs8m6o/image/upload/v1790790022/sat_jewels/reviews/review_antique_moissanite_ring.png",
+                    PhotoUrl = CatalogBal.OptimizeCloudinaryUrl("https://res.cloudinary.com/ihcs8m6o/image/upload/v1790790022/sat_jewels/reviews/review_antique_moissanite_ring.png", 600),
                     ReviewTitle = "Vintage antique cut moissanite - stunning heirloom",
                     ReviewText = "The vintage silhouette and antique cut sparkle like nothing else. Highly recommend SAT Jewels to anyone looking for genuine bespoke luxury.",
                     Rating = 5,

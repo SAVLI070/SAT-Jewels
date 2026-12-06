@@ -637,12 +637,12 @@ a {
 }
 
 .navbar.scrolled {
-  padding: 14px 0;
-  background: transparent !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  border-bottom: none !important;
-  box-shadow: none !important;
+  padding: 12px 0;
+  background: rgba(6, 7, 10, 0.84) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border-bottom: 1px solid rgba(212, 178, 112, 0.16) !important;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55) !important;
 }
 
 .nav-inner {
@@ -659,6 +659,7 @@ a {
   align-items: center;
   gap: 12px;
   text-decoration: none;
+  flex-shrink: 0;
 }
 
 .official-sat-logo-nav {
@@ -2981,6 +2982,15 @@ a {
   margin-top: 3px;
 }
 
+@media (max-width: 1080px) {
+  .nav-links, .btn-ghost, .btn-primary {
+    display: none !important;
+  }
+  .hamburger {
+    display: block !important;
+  }
+}
+
 @media (max-width: 768px) {
   #intro-overlay {
     display: none !important;
@@ -3414,6 +3424,15 @@ a {
 }
 
 /* Mobile Responsive 2-Column Grid Layout (Matches Images 3 & 4) */
+@media (max-width: 1080px) {
+  .nav-links, .btn-ghost, .btn-primary {
+    display: none !important;
+  }
+  .hamburger {
+    display: block !important;
+  }
+}
+
 @media (max-width: 768px) {
   .cat-carousel-track {
     display: grid !important;
@@ -3440,6 +3459,15 @@ a {
 }
 
 /* Mobile Responsive Navigation Bar Buttons (Icons Only for Search & Sign In) */
+@media (max-width: 1080px) {
+  .nav-links, .btn-ghost, .btn-primary {
+    display: none !important;
+  }
+  .hamburger {
+    display: block !important;
+  }
+}
+
 @media (max-width: 768px) {
   .btn-auth-nav span:not(.auth-nav-cart-count) {
     display: none !important;

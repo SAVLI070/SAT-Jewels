@@ -148,7 +148,7 @@
 
   <!-- Search Filter -->
   <div style="margin-top: 20px;">
-    <input type="text" id="userSearchInput" onkeyup="filterUserCards()" placeholder="Quick filter by client name, email or phone..." 
+    <input type="text" id="userSearchInput" oninput="filterUserCards()" placeholder="Quick filter by client name, email or phone..." 
            style="width: 100%; max-width: 450px; padding: 10px 16px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px; background: #ffffff;" />
   </div>
 
@@ -156,7 +156,10 @@
   <div class="user-square-grid" id="userCardsGrid">
     @foreach (var user in Model)
     {
-      var initials = string.Join("", user.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(s => s[0])).ToUpper();
+      var initials = string.Join("", user.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+          .Select(s => s.FirstOrDefault(char.IsLetterOrDigit))
+          .Where(ch => ch != '\0')
+          .Take(2)).ToUpper();
       if (string.IsNullOrWhiteSpace(initials)) initials = "C";
 
       <div class="user-square-card user-card-item" data-search="@user.FullName.ToLower() @user.Email.ToLower() @user.Phone @user.Address.ToLower()">
@@ -265,7 +268,7 @@
 
 <script>
   function filterUserCards() {
-    const input = document.getElementById('userSearchInput').value.toLowerCase();
+    const input = document.getElementById('userSearchInput').value.trim().toLowerCase();
     const cards = document.querySelectorAll('.user-card-item');
 
     cards.forEach(card => {

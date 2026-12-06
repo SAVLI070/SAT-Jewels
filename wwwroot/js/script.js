@@ -34,8 +34,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
-// Fetch dynamic categories and products from Neon PostgreSQL DB for landing page grid
+// Fetch dynamic categories and products ONLY if legacy #mainCategoryGrid container exists
 async function initDynamicStorefront() {
+  const grid = document.getElementById('mainCategoryGrid');
+  if (!grid) return;
   try {
     const res = await fetch('/api/catalogapi/full-store');
     if (!res.ok) return;
@@ -119,7 +121,7 @@ function updateCategoryCounts() {
   if (adminTotalEl) adminTotalEl.textContent = totalItems;
 }
 
-// 1. Animated S-A-T Logo Transition into Top Navbar (Active until page completely loaded)
+// 1. Animated S-A-T Logo Transition into Top Navbar (Never block UX waiting on media)
 function initLogoTransition() {
   const logoContainer = document.getElementById('intro-logo-container');
   const overlay = document.getElementById('intro-overlay');
@@ -128,45 +130,17 @@ function initLogoTransition() {
 
   logoContainer.classList.add('intro-animating');
 
-  let pageLoaded = false;
-  let minAnimDone = false;
-
-  function finishLoadingOverlay() {
-    if (!pageLoaded || !minAnimDone) return;
-
+  const finishLoadingOverlay = () => {
     overlay.classList.add('fade-out');
-    if (logoContainer) {
-      logoContainer.style.opacity = '0';
-      logoContainer.style.transition = 'opacity 0.6s ease';
-    }
-
+    logoContainer.style.opacity = '0';
+    logoContainer.style.transition = 'opacity 0.45s ease';
     setTimeout(() => {
-      if (overlay) overlay.style.display = 'none';
-      if (logoContainer) logoContainer.style.display = 'none';
-    }, 600);
-  }
+      overlay.style.display = 'none';
+      logoContainer.style.display = 'none';
+    }, 450);
+  };
 
-  // Minimum duration for S-A-T letter animation sequence (1.2s)
-  setTimeout(() => {
-    minAnimDone = true;
-    finishLoadingOverlay();
-  }, 1200);
-
-  // Guarantee loading animation stays active until site resources & DOM are 100% loaded
-  if (document.readyState === 'complete') {
-    pageLoaded = true;
-    finishLoadingOverlay();
-  } else {
-    window.addEventListener('load', () => {
-      pageLoaded = true;
-      finishLoadingOverlay();
-    });
-    // Safety fallback: maximum 4.5s
-    setTimeout(() => {
-      pageLoaded = true;
-      finishLoadingOverlay();
-    }, 4500);
-  }
+  setTimeout(finishLoadingOverlay, 650);
 }
 
 // 2. Navbar Scroll Shrink & Indicator Logic
@@ -280,17 +254,44 @@ function initTypewriter() {
   setTimeout(typeLine1, 1200);
 }
 
-// 4. Hero Background Slider
+// 4. Hero Background Slider & Lazy Craft Video Loader
 function initHeroSlider() {
   const images = document.querySelectorAll('.hero-slider img');
-  if (images.length === 0) return;
-  let currentIdx = 0;
+  if (images.length > 0) {
+    let currentIdx = 0;
+    const ensureSrc = (img) => {
+      const ds = img?.getAttribute('data-src');
+      if (ds) { img.src = ds; img.removeAttribute('data-src'); }
+    };
+    setInterval(() => {
+      images[currentIdx].classList.remove('active');
+      currentIdx = (currentIdx + 1) % images.length;
+      ensureSrc(images[currentIdx]);
+      images[currentIdx].classList.add('active');
+    }, 6000);
+  }
 
-  setInterval(() => {
-    images[currentIdx].classList.remove('active');
-    currentIdx = (currentIdx + 1) % images.length;
-    images[currentIdx].classList.add('active');
-  }, 6000);
+  const craftVid = document.getElementById('craftHeroVideo');
+  if (craftVid && craftVid.dataset.src) {
+    const loadVideo = () => {
+      if (!craftVid.src && craftVid.dataset.src) {
+        craftVid.src = craftVid.dataset.src;
+        craftVid.load();
+        craftVid.play().catch(() => {});
+      }
+    };
+    if ('IntersectionObserver' in window) {
+      const obs = new IntersectionObserver((entries) => {
+        if (entries.some(e => e.isIntersecting)) {
+          loadVideo();
+          obs.disconnect();
+        }
+      }, { rootMargin: '300px' });
+      obs.observe(craftVid);
+    } else {
+      setTimeout(loadVideo, 2000);
+    }
+  }
 }
 
 // 5. Animated Number Counters

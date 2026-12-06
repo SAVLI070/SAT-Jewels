@@ -1620,7 +1620,7 @@
         <div class="pd-trust-row">
           @if (isWatch)
           {
-            <span class="pd-trust-pill"><i class="fa-solid fa-clock"></i> Swiss Movement</span>
+            <span class="pd-trust-pill"><i class="fa-solid fa-clock"></i> <span id="watchTrustPillMovement">Japanese Movement</span></span>
             <span class="pd-trust-pill"><i class="fa-solid fa-shield-check"></i> 2-Year Luxury Warranty</span>
             <span class="pd-trust-pill"><i class="fa-solid fa-truck-fast"></i> Armored Insured Dispatch</span>
           }
@@ -1847,7 +1847,7 @@
               <span id="detailsWishlistText" class="hidden sm:inline">Wishlist</span>
             </button>
           </div>
-          <a href="https://wa.me/917698727798?text=Hello%20SAT%20Jewel%2C%20I%20am%20interested%20in%20@Uri.EscapeDataString(Model.Name)" target="_blank" class="btn-whatsapp-chat">
+          <a href="https://wa.me/917698727798?text=Hello%20SAT%20Jewel%2C%20I%20am%20interested%20in%20@(Uri.EscapeDataString(Model.Name ?? ""))" target="_blank" class="btn-whatsapp-chat">
             <i class="fa-brands fa-whatsapp" style="font-size:18px;"></i> WhatsApp Us for Bespoke Request
           </a>
         </div>
@@ -2689,6 +2689,10 @@
       const goldenTitle = document.getElementById('watchGoldenTitle');
       const goldenSpec = document.getElementById('watchGoldenSpec');
       const goldenBadge = document.getElementById('watchBadgeMovement');
+      const trustPill = document.getElementById('watchTrustPillMovement');
+      if (trustPill) {
+        trustPill.textContent = isJapan ? 'Japanese Movement' : 'Swiss Movement';
+      }
       if (goldenTitle) {
         goldenTitle.textContent = isJapan ? 'JAPANESE AUTOMATIC LUXURY TIMEPIECE' : 'SWISS AUTOMATIC LUXURY TIMEPIECE';
       }
@@ -2759,21 +2763,25 @@
           : 400;
       }
 
-      let originalPrice = Math.floor(finalPrice * 1.15);
-      let monthly = (finalPrice / 4).toFixed(2);
+      const chkCert = document.getElementById('chkPhysicalGiaCert');
+      const certAddOn = (!isWatch && chkCert && chkCert.checked) ? 50 : 0;
+      const totalWithCert = finalPrice + certAddOn;
+
+      let originalPrice = Math.floor(totalWithCert * 1.15);
+      let monthly = (totalWithCert / 4).toFixed(2);
 
       window.activeVariantPriceUSD = finalPrice;
 
       const dispUSD = document.getElementById('displayPriceUSD');
-      if (dispUSD) dispUSD.textContent = `$ ${finalPrice.toLocaleString('en-US')} USD`;
+      if (dispUSD) dispUSD.textContent = `$ ${totalWithCert.toLocaleString('en-US')} USD`;
       const dispOrig = document.getElementById('displayPriceOrigUSD');
       if (dispOrig) dispOrig.textContent = `$ ${originalPrice.toLocaleString('en-US')}`;
       const dispMonthly = document.getElementById('displayMonthlyInstallment');
       if (dispMonthly) dispMonthly.textContent = `$${monthly}/month`;
       const btnPrice = document.getElementById('btnOrderPrice');
-      if (btnPrice) btnPrice.textContent = `$${finalPrice.toLocaleString('en-US')}`;
+      if (btnPrice) btnPrice.textContent = `$${totalWithCert.toLocaleString('en-US')}`;
       const floatPrice = document.getElementById('floatingPriceVal');
-      if (floatPrice) floatPrice.textContent = `$ ${finalPrice.toLocaleString('en-US')}`;
+      if (floatPrice) floatPrice.textContent = `$ ${totalWithCert.toLocaleString('en-US')}`;
 
       const floatSpecs = document.getElementById('floatingSpecsSub');
       if (floatSpecs) {
@@ -2935,17 +2943,26 @@
       }
     }
 
-    // Scroll listener for Floating Bottom-Right Card
-    window.addEventListener('scroll', () => {
+    // Scroll listener for Floating Bottom-Right Card (hide while primary Begin My Order CTA is in view)
+    function updateFloatingOrderVisibility() {
       const card = document.getElementById('floatingOrderCard');
-      if (card) {
-        if (window.scrollY > 400) {
+      const primaryBtn = document.getElementById('btnBeginOrder');
+      if (!card) return;
+      if (primaryBtn) {
+        const rect = primaryBtn.getBoundingClientRect();
+        const btnVisible = rect.top < window.innerHeight - 20 && rect.bottom > 60;
+        if (window.scrollY > 400 && !btnVisible) {
           card.classList.add('visible');
         } else {
           card.classList.remove('visible');
         }
+      } else if (window.scrollY > 400) {
+        card.classList.add('visible');
+      } else {
+        card.classList.remove('visible');
       }
-    });
+    }
+    window.addEventListener('scroll', updateFloatingOrderVisibility, { passive: true });
 
     const isUserAuthenticated = @(User.Identity?.IsAuthenticated == true ? "true" : "false");
 
@@ -2965,12 +2982,7 @@
     document.addEventListener('DOMContentLoaded', syncCartBadge);
 
     function handlePhysicalCertToggle() {
-      const chk = document.getElementById('chkPhysicalGiaCert');
-      const addOn = (chk && chk.checked) ? 50 : 0;
-      const baseVal = window.activeVariantPriceUSD || basePriceUSD;
-      const totalVal = baseVal + addOn;
-      const btnOrderPrice = document.getElementById('btnOrderPrice');
-      if (btnOrderPrice) btnOrderPrice.textContent = '$' + totalVal.toLocaleString();
+      recalculatePrice();
     }
 
     function executeAddToCart() {

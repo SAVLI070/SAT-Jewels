@@ -63,6 +63,7 @@ namespace SAT1.BAL
         {
             if (string.IsNullOrWhiteSpace(url) || !url.Contains("res.cloudinary.com") || url.Contains("f_auto"))
                 return url ?? string.Empty;
+            // Use '/' separators (no commas) so comma-delimited GalleryImages.Split(',') never breaks URLs
             return url.Replace("/upload/", $"/upload/f_auto/q_auto/w_{width}/");
         }
 
@@ -226,11 +227,7 @@ namespace SAT1.BAL
                              + catalogItemCounts.GetValueOrDefault(c.Name.ToLower(), 0);
                 int count = Math.Max(prodCount, catCount);
 
-                var cdnUrl = imageRules.GetValueOrDefault(c.CategoryId.ToString()) ?? imageRules.GetValueOrDefault(c.Id) ?? c.ImageUrl;
-                if (string.IsNullOrWhiteSpace(cdnUrl) || cdnUrl.Contains("emerald_mv15-42c") || cdnUrl.StartsWith("/assets/") || cdnUrl.StartsWith("~/assets/"))
-                {
-                    cdnUrl = Category.GetDefaultImageUrl(c.CategoryId, c.Name, c.Slug);
-                }
+                var cdnUrl = ResolveCategoryImageUrl(imageRules, c);
 
                 result.Add(new CategoryAdminDto
                 {
@@ -247,6 +244,20 @@ namespace SAT1.BAL
 
             _cache.Set(cacheKey, result, TimeSpan.FromMinutes(10));
             return result;
+        }
+
+        private static string ResolveCategoryImageUrl(Dictionary<string, string> imageRules, Category c)
+        {
+            var cdnUrl = imageRules.GetValueOrDefault(c.CategoryId.ToString()) ?? imageRules.GetValueOrDefault(c.Id) ?? c.ImageUrl;
+            if (string.IsNullOrWhiteSpace(cdnUrl)
+                || cdnUrl.Contains("emerald_mv15-42c")
+                || cdnUrl.Contains("ktznlodb")
+                || cdnUrl.StartsWith("/assets/")
+                || cdnUrl.StartsWith("~/assets/"))
+            {
+                return Category.GetDefaultImageUrl(c.CategoryId, c.Name, c.Slug);
+            }
+            return cdnUrl;
         }
 
         // PUBLIC FULL STORE DATA: Returns ONLY categories where IsActive == true
@@ -285,11 +296,7 @@ namespace SAT1.BAL
             var result = new List<PublicCategoryStoreDto>();
             foreach (var c in categories)
             {
-                var cdnUrl = imageRules.GetValueOrDefault(c.CategoryId.ToString()) ?? imageRules.GetValueOrDefault(c.Id) ?? c.ImageUrl;
-                if (string.IsNullOrWhiteSpace(cdnUrl) || cdnUrl.StartsWith("/assets/") || cdnUrl.StartsWith("~/assets/"))
-                {
-                    cdnUrl = Category.GetDefaultImageUrl(c.CategoryId, c.Name, c.Slug);
-                }
+                var cdnUrl = ResolveCategoryImageUrl(imageRules, c);
                 var catIdLower = c.Id.ToLower();
                 var catSlugLower = c.Slug.ToLower();
                 var catNameLower = c.Name.ToLower();
@@ -367,11 +374,7 @@ namespace SAT1.BAL
                              + catalogItemCounts.GetValueOrDefault(c.Name.ToLower(), 0);
                 int count = Math.Max(prodCount, catCount);
 
-                var cdnUrl = imageRules.GetValueOrDefault(c.CategoryId.ToString()) ?? imageRules.GetValueOrDefault(c.Id) ?? c.ImageUrl;
-                if (string.IsNullOrWhiteSpace(cdnUrl) || cdnUrl.Contains("emerald_mv15-42c") || cdnUrl.StartsWith("/assets/") || cdnUrl.StartsWith("~/assets/"))
-                {
-                    cdnUrl = Category.GetDefaultImageUrl(c.CategoryId, c.Name, c.Slug);
-                }
+                var cdnUrl = ResolveCategoryImageUrl(imageRules, c);
 
                 result.Add(new CategoryAdminDto
                 {
@@ -684,7 +687,7 @@ namespace SAT1.BAL
         {
             var orderedImgs = p.Images != null && p.Images.Count > 0
                 ? p.Images.OrderBy(img => img.DisplayOrder)
-                          .Select(img => OptimizeCloudinaryUrl(img.ImagePath))
+                          .Select(img => OptimizeCloudinaryUrl(img.ImagePath, 600))
                           .Where(s => !string.IsNullOrWhiteSpace(s))
                           .Distinct()
                           .ToList()
@@ -692,7 +695,7 @@ namespace SAT1.BAL
 
             if (!string.IsNullOrWhiteSpace(p.ImagePath))
             {
-                var optMain = OptimizeCloudinaryUrl(p.ImagePath);
+                var optMain = OptimizeCloudinaryUrl(p.ImagePath, 600);
                 if (!string.IsNullOrWhiteSpace(optMain) && !orderedImgs.Contains(optMain))
                 {
                     orderedImgs.Insert(0, optMain);
@@ -700,8 +703,8 @@ namespace SAT1.BAL
             }
 
             var primaryImg = orderedImgs.FirstOrDefault() 
-                             ?? OptimizeCloudinaryUrl(p.ImagePath)
-                             ?? OptimizeCloudinaryUrl(p.Images?.FirstOrDefault()?.ImagePath) 
+                             ?? OptimizeCloudinaryUrl(p.ImagePath, 600)
+                             ?? OptimizeCloudinaryUrl(p.Images?.FirstOrDefault()?.ImagePath, 600) 
                              ?? "/assets/ring_1.jpg";
 
             return new CatalogItem
