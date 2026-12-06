@@ -6,7 +6,7 @@
     var canonicalUrl = (ViewData["CanonicalUrl"] ?? $"https://www.satjewel.com{Context.Request.Path}").ToString();
     var ogImage = (ViewData["OgImage"] ?? "https://www.satjewel.com/assets/auth_luxury_highjewelry.jpg").ToString();
     var siteUrl = "https://www.satjewel.com";
-    var googleVerificationCode = Configuration["Google:SiteVerification"] ?? ViewData["GoogleSiteVerification"]?.ToString() ?? "TObPREmxOn155EOzsRD02qX8rhzmhUM3uxFkYVd1sVU";
+    var googleVerificationCode = Configuration["Authentication:Google:SiteVerification"] ?? Configuration["Google:SiteVerification"] ?? ViewData["GoogleSiteVerification"]?.ToString() ?? "m5JgUI0Hel1BZc23xGNxtqE27gXKbAzGnQK-xOMgjZ0";
 }
 
 <!-- Primary Search Engine Meta Tags -->
@@ -18,6 +18,9 @@
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
 <meta name="theme-color" content="#06070a" />
 <link rel="canonical" href="@canonicalUrl" />
+
+<!-- SSL Security & HTTPS Enforcement -->
+<meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests" />
 
 <!-- Google Search Console Site Verification -->
 <meta name="google-site-verification" content="@googleVerificationCode" />

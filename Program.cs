@@ -12,10 +12,13 @@ AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Resolve & Validate PostgreSQL Connection String (Render / Neon Cloud DB)
-var rawConn = builder.Configuration["DATABASE_URL"] 
-    ?? builder.Configuration.GetConnectionString("DefaultConnection") 
-    ?? Environment.GetEnvironmentVariable("DATABASE_URL");
+// Resolve & Validate PostgreSQL Connection String (Railway / Render / Cloud DB)
+var rawConn = Environment.GetEnvironmentVariable("DATABASE_URL");
+if (string.IsNullOrWhiteSpace(rawConn))
+{
+    rawConn = builder.Configuration["DATABASE_URL"]
+        ?? builder.Configuration.GetConnectionString("DefaultConnection");
+}
 
 string connectionString = "Host=satjewels-postgres.c4r4s48oeqi1.us-east-1.rds.amazonaws.com;Port=5432;Database=satjewels_db;Username=satjewels_admin;Password=SatJewels#Db2026!Secure;Ssl Mode=Require;Trust Server Certificate=true;";
 
@@ -26,13 +29,14 @@ if (!string.IsNullOrWhiteSpace(rawConn))
         try
         {
             var uri = new Uri(rawConn);
-            var userInfo = uri.UserInfo.Split(':');
-            var user = userInfo[0];
-            var password = userInfo.Length > 1 ? userInfo[1] : "";
+            var userInfo = uri.UserInfo.Split(':', 2);
+            var user = Uri.UnescapeDataString(userInfo[0]);
+            var password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : "";
             var host = uri.Host;
             var port = uri.Port > 0 ? uri.Port : 5432;
-            var dbName = uri.AbsolutePath.TrimStart('/');
-            connectionString = $"Host={host};Port={port};Database={dbName};Username={user};Password={password};Ssl Mode=Require;Trust Server Certificate=true;";
+            var dbName = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/'));
+            // Use Prefer so both internal private networks (e.g. Railway .internal) and SSL-enabled external hosts work
+            connectionString = $"Host={host};Port={port};Database={dbName};Username={user};Password={password};Ssl Mode=Prefer;Trust Server Certificate=true;";
         }
         catch
         {
@@ -127,6 +131,13 @@ builder.Services.AddDataProtection()
     .PersistKeysToFileSystem(new DirectoryInfo(keysPath))
     .SetApplicationName("SATJewelsWeb");
 
+builder.Services.AddHsts(options =>
+{
+    options.Preload = true;
+    options.IncludeSubDomains = true;
+    options.MaxAge = TimeSpan.FromDays(365);
+});
+
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
@@ -136,7 +147,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.Cookie.HttpOnly = true;
         options.Cookie.IsEssential = true;
         options.Cookie.SameSite = SameSiteMode.Lax;
-        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
         options.Cookie.Expiration = null;
         options.ExpireTimeSpan = TimeSpan.FromDays(7);
         options.SlidingExpiration = true;
@@ -366,7 +377,28 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
-// Enable Forwarded Headers (Cloudflare, AWS ALB, App Runner, Nginx)
+// 1. Instant 200 OK for AWS ALB Health Checks & Internal Probes (Never redirect ELB)
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path;
+    var userAgent = context.Request.Headers["User-Agent"].ToString();
+    bool isElbHealthChecker = userAgent.StartsWith("ELB-HealthChecker", StringComparison.OrdinalIgnoreCase) ||
+                              userAgent.StartsWith("kube-probe", StringComparison.OrdinalIgnoreCase);
+
+    if (isElbHealthChecker || 
+        path.StartsWithSegments("/health", StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWithSegments("/_health", StringComparison.OrdinalIgnoreCase))
+    {
+        context.Response.StatusCode = 200;
+        context.Response.ContentType = "text/plain";
+        await context.Response.WriteAsync("OK");
+        return;
+    }
+
+    await next();
+});
+
+// 2. Enable Forwarded Headers (Cloudflare, AWS ALB, App Runner, Nginx)
 var forwardedOptions = new ForwardedHeadersOptions
 {
     ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor |
@@ -381,6 +413,26 @@ if (app.Environment.IsDevelopment())
 {
     app.UseDeveloperExceptionPage();
 }
+else
+{
+    app.UseHsts();
+}
+
+// 3. Enforce SSL / HTTPS Redirection (ForwardedProto from ALB/Cloudflare aware)
+app.Use(async (context, next) =>
+{
+    var isHttps = context.Request.IsHttps || 
+                  string.Equals(context.Request.Headers["X-Forwarded-Proto"], "https", StringComparison.OrdinalIgnoreCase);
+    if (!isHttps && 
+        !context.Request.Path.StartsWithSegments("/health", StringComparison.OrdinalIgnoreCase) &&
+        !context.Request.Path.StartsWithSegments("/_health", StringComparison.OrdinalIgnoreCase))
+    {
+        var httpsUrl = "https://" + context.Request.Host + context.Request.Path + context.Request.QueryString;
+        context.Response.Redirect(httpsUrl, permanent: true);
+        return;
+    }
+    await next();
+});
 
 app.UseStatusCodePagesWithReExecute("/Home/Restricted");
 
@@ -418,12 +470,13 @@ app.Use(async (context, next) =>
             context.Response.Headers["Expires"] = "-1";
         }
 
+        context.Response.Headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload";
         context.Response.Headers["X-Content-Type-Options"] = "nosniff";
         context.Response.Headers["X-Frame-Options"] = "SAMEORIGIN";
         context.Response.Headers["X-XSS-Protection"] = "1; mode=block";
         context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
         context.Response.Headers["Permissions-Policy"] = "geolocation=(), camera=(), microphone=()";
-        context.Response.Headers["Content-Security-Policy"] = "default-src 'self' https: data: wss: ws: 'unsafe-inline' 'unsafe-eval'; connect-src 'self' https: wss: ws: data:;";
+        context.Response.Headers["Content-Security-Policy"] = "default-src 'self' https: data: wss: ws: 'unsafe-inline' 'unsafe-eval'; connect-src 'self' https: wss: ws: data:; upgrade-insecure-requests;";
         return Task.CompletedTask;
     });
     await next();
