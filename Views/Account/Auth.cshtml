@@ -506,7 +506,7 @@
 
     <!-- Top Left Floating Back Button -->
     <div class="sat-top-left-back">
-      <a href="javascript:void(0);" onclick="if(window.history.length > 1) { window.history.back(); } else { window.location.href = '/'; }" class="sat-back-pill-btn">
+      <a href="/" onclick="var r = document.referrer; if (r && r.indexOf(window.location.origin) === 0 && !/\/(Account|admin)\b/i.test(r)) { window.location.href = r; return false; }" class="sat-back-pill-btn">
         <i class="fa-solid fa-arrow-left"></i>
         <span>Back</span>
       </a>

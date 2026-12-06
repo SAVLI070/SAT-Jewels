@@ -257,17 +257,36 @@ function initTypewriter() {
 // 4. Hero Background Slider & Lazy Craft Video Loader
 function initHeroSlider() {
   const images = document.querySelectorAll('.hero-slider img');
-  if (images.length > 0) {
+  if (images.length > 1) {
     let currentIdx = 0;
     const ensureSrc = (img) => {
       const ds = img?.getAttribute('data-src');
       if (ds) { img.src = ds; img.removeAttribute('data-src'); }
     };
+    const warmNext = (idx) => ensureSrc(images[(idx + 1) % images.length]);
+
+    // Preload slide 2 once initial page load settles so the first transition never shows blank
+    if (document.readyState === 'complete') warmNext(0);
+    else window.addEventListener('load', () => warmNext(0), { once: true });
+
     setInterval(() => {
-      images[currentIdx].classList.remove('active');
-      currentIdx = (currentIdx + 1) % images.length;
-      ensureSrc(images[currentIdx]);
-      images[currentIdx].classList.add('active');
+      const nextIdx = (currentIdx + 1) % images.length;
+      const nextImg = images[nextIdx];
+      ensureSrc(nextImg);
+
+      const activateNext = () => {
+        if (nextImg.naturalWidth === 0) return;
+        images[currentIdx].classList.remove('active');
+        currentIdx = nextIdx;
+        nextImg.classList.add('active');
+        warmNext(currentIdx);
+      };
+
+      if (nextImg.complete && nextImg.naturalWidth > 0) {
+        activateNext();
+      } else {
+        nextImg.addEventListener('load', activateNext, { once: true });
+      }
     }, 6000);
   }
 
