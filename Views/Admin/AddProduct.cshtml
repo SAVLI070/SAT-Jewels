@@ -659,17 +659,11 @@
               <button type="button" onclick="toggleAllMetals(true)" style="background:none; border:none; color:#b45309; font-size:12px; font-weight:700; cursor:pointer; text-decoration:underline;">Select All Metals</button>
             </div>
             <div class="metal-swatch-picker">
-              <button type="button" class="metal-pill-btn" data-id="11" onclick="toggleMetalPill(this)">925 Silver</button>
-              <button type="button" class="metal-pill-btn" data-id="1" onclick="toggleMetalPill(this)">10K Yellow</button>
-              <button type="button" class="metal-pill-btn" data-id="2" onclick="toggleMetalPill(this)">10K White</button>
-              <button type="button" class="metal-pill-btn" data-id="3" onclick="toggleMetalPill(this)">10K Rose</button>
-              <button type="button" class="metal-pill-btn" data-id="4" onclick="toggleMetalPill(this)">14K Yellow</button>
-              <button type="button" class="metal-pill-btn" data-id="5" onclick="toggleMetalPill(this)">14K White</button>
-              <button type="button" class="metal-pill-btn" data-id="6" onclick="toggleMetalPill(this)">14K Rose</button>
-              <button type="button" class="metal-pill-btn" data-id="7" onclick="toggleMetalPill(this)">18K Yellow</button>
-              <button type="button" class="metal-pill-btn" data-id="8" onclick="toggleMetalPill(this)">18K White</button>
-              <button type="button" class="metal-pill-btn" data-id="9" onclick="toggleMetalPill(this)">18K Rose</button>
-              <button type="button" class="metal-pill-btn" data-id="10" onclick="toggleMetalPill(this)">950 Platinum</button>
+              <button type="button" class="metal-pill-btn" data-id="11" data-metal-ids="11" onclick="toggleMetalPill(this)">925 Silver</button>
+              <button type="button" class="metal-pill-btn" data-id="1" data-metal-ids="1,2,3" onclick="toggleMetalPill(this)">10K Gold</button>
+              <button type="button" class="metal-pill-btn" data-id="4" data-metal-ids="4,5,6" onclick="toggleMetalPill(this)">14K Gold</button>
+              <button type="button" class="metal-pill-btn" data-id="7" data-metal-ids="7,8,9" onclick="toggleMetalPill(this)">18K Gold</button>
+              <button type="button" class="metal-pill-btn" data-id="10" data-metal-ids="10" onclick="toggleMetalPill(this)">950 Platinum</button>
             </div>
           </div>
 
@@ -831,12 +825,12 @@
 
 <script>
   let currentUploadedUrls = [];
-  const metalNameMap = {
-    11: '925 Sterling Silver',
-    1: '10K Yellow Gold', 2: '10K White Gold', 3: '10K Rose Gold',
-    4: '14K Yellow Gold', 5: '14K White Gold', 6: '14K Rose Gold',
-    7: '18K Yellow Gold', 8: '18K White Gold', 9: '18K Rose Gold',
-    10: '950 Platinum'
+  const metalTierMap = {
+    11: { name: '925 Sterling Silver', ids: [11] },
+    1:  { name: '10K Gold (Yellow / White / Rose)', ids: [1, 2, 3] },
+    4:  { name: '14K Gold (Yellow / White / Rose)', ids: [4, 5, 6] },
+    7:  { name: '18K Gold (Yellow / White / Rose)', ids: [7, 8, 9] },
+    10: { name: '950 Platinum', ids: [10] }
   };
 
   function handleStep2Next() {
@@ -971,10 +965,10 @@
     if (numericId === 7 || numericId === 9) {
       if (step3Header) step3Header.style.display = 'none';
       if (step4Num) step4Num.textContent = '3';
-      if (step4Label) step4Label.textContent = 'Review & Publish';
-      if (btnStep2Next) btnStep2Next.innerHTML = 'Next: Review &amp; Publish &gt;';
-      if (step4MatrixHeader) step4MatrixHeader.style.display = 'none';
-      if (step4DirectPublishHeader) step4DirectPublishHeader.style.display = 'block';
+      if (step4Label) step4Label.textContent = numericId === 9 ? 'Pricing & Publish' : 'Review & Publish';
+      if (btnStep2Next) btnStep2Next.innerHTML = numericId === 9 ? 'Next: Pricing &amp; Publish &gt;' : 'Next: Review &amp; Publish &gt;';
+      if (step4MatrixHeader) step4MatrixHeader.style.display = numericId === 9 ? 'flex' : 'none';
+      if (step4DirectPublishHeader) step4DirectPublishHeader.style.display = numericId === 9 ? 'none' : 'block';
     } else {
       if (step3Header) step3Header.style.display = 'flex';
       if (step4Num) step4Num.textContent = '4';
@@ -1325,6 +1319,15 @@
   }
 
   let loadedExistingVariants = [];
+  let loadedWatchMatrixPrices = {};
+  let loadedWatchMatrixEnabled = {};
+
+  function getDefaultWatchComboPrice(labPrice, moissPrice, mov, stone, cov) {
+    const base = stone === 'lab grown diamond' ? labPrice : moissPrice;
+    const movDelta = mov === 'swiss' ? 350 : 0;
+    const covDelta = cov === 'full ice out' ? 350 : (cov === 'half ice' ? 170 : 0);
+    return Math.max(1, Math.round(base + movDelta + covDelta));
+  }
 
   function getBiancaChiaraPrice(basePrice, metalName, caratLabel) {
     let metalOffset = 0;
@@ -1353,18 +1356,26 @@
 
   function autoCalculateBiancaChiaraPricing() {
     const basePrice = parseFloat(document.getElementById('adminPrice').value) || 2020;
-    
-    document.querySelectorAll('.matrix-price-input').forEach(input => {
-      const metalId = input.dataset.metalId;
-      const metalName = metalNameMap[metalId] || '';
-      const caratLabel = input.dataset.caratLabel || '';
-      
-      const newPrice = getBiancaChiaraPrice(basePrice, metalName, caratLabel);
-      input.value = newPrice;
-    });
+    const moissPrice = parseFloat(document.getElementById('adminMoissanitePrice').value) || Math.round(basePrice * 0.55);
+
+    const watchInputs = document.querySelectorAll('.matrix-watch-price');
+    if (watchInputs.length > 0) {
+      watchInputs.forEach(input => {
+        input.value = getDefaultWatchComboPrice(basePrice, moissPrice, input.dataset.mov, input.dataset.stone, input.dataset.cov);
+      });
+    } else {
+      document.querySelectorAll('.matrix-price-input').forEach(input => {
+        const metalId = input.dataset.metalId;
+        const metalName = metalTierMap[metalId]?.name || '';
+        const caratLabel = input.dataset.caratLabel || '';
+
+        const newPrice = getBiancaChiaraPrice(basePrice, metalName, caratLabel);
+        input.value = newPrice;
+      });
+    }
 
     if (typeof showToast === 'function') {
-      showToast('Calculated dynamic variant prices based on Bianca Chiara industry tiers (+14K, +18K, +Platinum, +Carats)!', 'success', 'Auto-Pricing Applied');
+      showToast('Calculated dynamic variant prices cleanly!', 'success', 'Auto-Pricing Applied');
     }
   }
 
@@ -1392,58 +1403,77 @@
     }
 
     if (catId === 9) {
-      // Luxury Watches: Direct review summary card with standard Swiss / Japan & Moiss / Lab options
+      // Luxury Watches: Full editable Movement x Stone x Coverage pricing matrix
       const moissPrice = parseFloat(document.getElementById('adminMoissanitePrice').value) || Math.round(basePrice * 0.55);
+      const watchRows = [
+        { mov: 'japan', label: '🇯🇵 Japan Movement' },
+        { mov: 'swiss', label: '🇨🇭 Swiss Movement' }
+      ];
+      const watchCols = [
+        { stone: 'moissanite', cov: 'just bezel', title: '✨ Moiss • Just Bezel' },
+        { stone: 'moissanite', cov: 'half ice', title: '✨ Moiss • Half Ice' },
+        { stone: 'moissanite', cov: 'full ice out', title: '✨ Moiss • Full Ice Out' },
+        { stone: 'lab grown diamond', cov: 'just bezel', title: '💎 LGD • Just Bezel' },
+        { stone: 'lab grown diamond', cov: 'half ice', title: '💎 LGD • Half Ice' },
+        { stone: 'lab grown diamond', cov: 'full ice out', title: '💎 LGD • Full Ice Out' }
+      ];
+
       container.innerHTML = `
-        <div style="padding:28px 24px; background:#f8fafc; border:1.5px solid #d4b270; border-radius:14px;">
-          <div style="display:flex; align-items:center; gap:14px; margin-bottom:18px;">
-            <div style="font-size:32px; width:52px; height:52px; display:flex; align-items:center; justify-content:center; background:#fef3c7; border:1px solid #d97706; border-radius:12px;">⌚</div>
-            <div>
-              <h4 style="margin:0 0 4px; font-size:17px; font-weight:700; color:#0f172a;">Luxury Timepiece Configuration</h4>
-              <p style="margin:0; font-size:12.5px; color:#64748b;">Direct configuration with standard Swiss / Japan automatic movements and dual stone options.</p>
-            </div>
-          </div>
-
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px; margin-bottom:18px;">
-            <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:14px;">
-              <div style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">Timepiece Case</div>
-              <div style="font-size:14px; font-weight:700; color:#0f172a; margin-top:3px;">41 mm Stainless Steel</div>
-              <div style="font-size:11.5px; color:#64748b; margin-top:2px;">Sapphire Glass • 50m Water Resistance</div>
-            </div>
-
-            <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:14px;">
-              <div style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">Available Movements</div>
-              <div style="font-size:14px; font-weight:700; color:#0f172a; margin-top:3px;">🇨🇭 Swiss &amp; 🇯🇵 Japan</div>
-              <div style="font-size:11.5px; color:#64748b; margin-top:2px;">ETA Swiss &amp; Japanese Automatic</div>
-            </div>
-
-            <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:14px;">
-              <div style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">Diamond Stone Options</div>
-              <div style="font-size:14px; font-weight:700; color:#0f172a; margin-top:3px;">Moissanite &amp; Lab Grown</div>
-              <div style="font-size:11.5px; color:#64748b; margin-top:2px;">VVS1 Moissanite / Ethical Lab Diamond</div>
-            </div>
-
-            <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:14px;">
-              <div style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">Base Pricing</div>
-              <div style="font-size:14px; font-weight:800; color:#b45309; margin-top:3px;">
-                💎 $${basePrice.toLocaleString('en-US')} / ✨ $${moissPrice.toLocaleString('en-US')}
-              </div>
-              <div style="font-size:11.5px; color:#64748b; margin-top:2px;">Lab Diamond / Moissanite</div>
-            </div>
-          </div>
-
-          <div style="display:flex; align-items:center; gap:8px; background:#f0fdf4; border:1px solid #86efac; color:#15803d; font-size:12.5px; font-weight:700; padding:10px 16px; border-radius:8px;">
-            <i class="fa-solid fa-check-circle" style="font-size:16px;"></i> Direct Publish Ready — Click "Save &amp; Publish to Neon DB" below to publish.
-          </div>
-        </div>
+        <table class="matrix-table" style="width:100%; border-collapse:collapse;">
+          <thead>
+            <tr>
+              <th style="text-align:left; padding:12px; background:#f8fafc; border-bottom:2px solid #e2e8f0; font-size:13px; font-weight:700; color:#0f172a;">Movement</th>
+              ${watchCols.map(c => `<th style="padding:10px 8px; background:#f8fafc; border-bottom:2px solid #e2e8f0; font-size:12px; font-weight:700; color:#0f172a; text-align:center;">${c.title}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>
+            ${watchRows.map(r => `
+              <tr style="border-bottom:1px solid #f1f5f9;">
+                <td class="metal-name-td" style="padding:12px; font-weight:700; font-size:13px; color:#0f172a;">${r.label}</td>
+                ${watchCols.map(c => {
+                  const comboKey = `${r.mov}|${c.stone}|${c.cov}`;
+                  const savedPrice = loadedWatchMatrixPrices && loadedWatchMatrixPrices[comboKey];
+                  const cellPrice = (typeof savedPrice === 'number' && savedPrice > 0)
+                    ? savedPrice
+                    : getDefaultWatchComboPrice(basePrice, moissPrice, r.mov, c.stone, c.cov);
+                  const isChecked = (loadedWatchMatrixEnabled && comboKey in loadedWatchMatrixEnabled)
+                    ? !!loadedWatchMatrixEnabled[comboKey]
+                    : true;
+                  return `
+                    <td style="padding:10px 6px; text-align:center;">
+                      <div style="display:flex; flex-direction:column; align-items:center; gap:6px;">
+                        <label class="switch-toggle" style="transform:scale(0.85);">
+                          <input type="checkbox" class="matrix-chk matrix-watch-chk" data-combo-key="${comboKey}" data-mov="${r.mov}" data-stone="${c.stone}" data-cov="${c.cov}" ${isChecked ? 'checked' : ''} />
+                          <span class="slider-round"></span>
+                        </label>
+                        <div style="display:flex; align-items:center; gap:2px;">
+                          <span style="font-size:11px; font-weight:700; color:#64748b;">$</span>
+                          <input type="number" step="any" min="0" class="matrix-watch-price"
+                                 data-combo-key="${comboKey}" data-mov="${r.mov}" data-stone="${c.stone}" data-cov="${c.cov}"
+                                 value="${cellPrice}"
+                                 style="width:76px; padding:4px 6px; font-size:12px; font-weight:700; border:1px solid #cbd5e1; border-radius:6px; color:#b45309; text-align:center; background:#ffffff;" />
+                        </div>
+                      </div>
+                    </td>
+                  `;
+                }).join('')}
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
       `;
       return;
     }
 
-    const activeMetals = Array.from(document.querySelectorAll('#standardJewelryStep3 .metal-pill-btn.active')).map(b => ({
-      id: parseInt(b.dataset.id),
-      name: metalNameMap[b.dataset.id] || b.textContent
-    }));
+    const activeMetals = Array.from(document.querySelectorAll('#standardJewelryStep3 .metal-pill-btn.active')).map(b => {
+      const id = parseInt(b.dataset.id);
+      const tier = metalTierMap[id];
+      return {
+        id,
+        metalIds: tier ? tier.ids : [id],
+        name: tier ? tier.name : b.textContent.trim()
+      };
+    });
 
     const activeCarats = Array.from(document.querySelectorAll('#standardJewelryStep3 .carat-pill-btn.active')).map(b => ({
       id: parseInt(b.dataset.id),
@@ -1460,7 +1490,7 @@
       <table class="matrix-table" style="width:100%; border-collapse:collapse;">
         <thead>
           <tr>
-            <th style="text-align:left; padding:12px; background:#f8fafc; border-bottom:2px solid #e2e8f0; font-size:13px; font-weight:700; color:#0f172a;">Metal Option</th>
+            <th style="text-align:left; padding:12px; background:#f8fafc; border-bottom:2px solid #e2e8f0; font-size:13px; font-weight:700; color:#0f172a;">Metal Karat Tier</th>
             ${activeCarats.map(c => {
               const parts = c.label.split(' ');
               const shortLabel = parts.length >= 2 ? `${parts[0]} ${parts[1]}` : c.label;
@@ -1473,24 +1503,25 @@
             <tr style="border-bottom:1px solid #f1f5f9;">
               <td class="metal-name-td" style="padding:12px; font-weight:700; font-size:13px; color:#0f172a;">${m.name}</td>
               ${activeCarats.map(c => {
-                // Check if existing variant price was loaded
-                const existing = loadedExistingVariants.find(v => v.metalId === m.id && (v.caratId === c.id || !v.caratId));
-                const cellPrice = existing && existing.priceOverrideUSD > 0 
-                  ? existing.priceOverrideUSD 
+                // Match any color variant within this Karat tier (e.g. 14K Yellow/White/Rose share one tier price)
+                const matching = loadedExistingVariants.filter(v => m.metalIds.includes(v.metalId) && (v.caratId === c.id || !v.caratId));
+                const existing = matching.find(v => v.isEnabled && v.priceOverrideUSD > 0) || matching.find(v => v.priceOverrideUSD > 0) || matching[0];
+                const cellPrice = existing && existing.priceOverrideUSD > 0
+                  ? existing.priceOverrideUSD
                   : getBiancaChiaraPrice(basePrice, m.name, c.label);
-                const isChecked = existing ? existing.isEnabled : true;
+                const isChecked = existing ? matching.some(v => v.isEnabled) : true;
 
                 return `
                   <td style="padding:10px 8px; text-align:center;">
                     <div style="display:flex; flex-direction:column; align-items:center; gap:6px;">
                       <label class="switch-toggle" style="transform:scale(0.85);">
-                        <input type="checkbox" class="matrix-chk" data-metal-id="${m.id}" data-carat-id="${c.id}" ${isChecked ? 'checked' : ''} />
+                        <input type="checkbox" class="matrix-chk" data-metal-id="${m.id}" data-metal-ids="${m.metalIds.join(',')}" data-carat-id="${c.id}" ${isChecked ? 'checked' : ''} />
                         <span class="slider-round"></span>
                       </label>
                       <div style="display:flex; align-items:center; gap:2px;">
                         <span style="font-size:11px; font-weight:700; color:#64748b;">$</span>
                         <input type="number" step="any" min="0" class="matrix-price-input" 
-                               data-metal-id="${m.id}" data-carat-id="${c.id}" data-carat-label="${c.label}" 
+                               data-metal-id="${m.id}" data-metal-ids="${m.metalIds.join(',')}" data-carat-id="${c.id}" data-carat-label="${c.label}" 
                                value="${cellPrice}" 
                                style="width:84px; padding:4px 6px; font-size:12px; font-weight:700; border:1px solid #cbd5e1; border-radius:6px; color:#b45309; text-align:center; background:#ffffff;" />
                       </div>
@@ -1694,14 +1725,24 @@
       }
       renderUploadPreviewGrid();
 
-      // Step 3: Metals & Carats
+      // Step 3: Metals & Carats (or Watch Matrix)
+      if (item.watchMatrixPrices) {
+        loadedWatchMatrixPrices = item.watchMatrixPrices;
+      }
+      if (item.watchMatrixEnabled) {
+        loadedWatchMatrixEnabled = item.watchMatrixEnabled;
+      }
       if (item.variants && item.variants.length > 0) {
         loadedExistingVariants = item.variants;
         const savedMetalIds = item.variants.map(v => v.metalId);
         const savedCaratIds = item.variants.map(v => v.caratId);
 
         document.querySelectorAll('.metal-pill-btn').forEach(btn => {
-          if (savedMetalIds.includes(parseInt(btn.dataset.id))) {
+          const tierIds = (btn.dataset.metalIds || btn.dataset.id || '')
+            .split(',')
+            .map(n => parseInt(n))
+            .filter(n => !isNaN(n));
+          if (tierIds.some(id => savedMetalIds.includes(id))) {
             btn.classList.add('active');
           }
         });
@@ -1716,7 +1757,8 @@
           const metalArr = item.metalOptions.split('|').map(m => m.toLowerCase());
           document.querySelectorAll('.metal-pill-btn').forEach(btn => {
             const btnTxt = btn.textContent.toLowerCase();
-            if (metalArr.some(m => m.includes(btnTxt) || btnTxt.includes(m))) {
+            const key = btnTxt.includes('10k') ? '10k' : (btnTxt.includes('14k') ? '14k' : (btnTxt.includes('18k') ? '18k' : (btnTxt.includes('platinum') ? 'platinum' : (btnTxt.includes('silver') ? 'silver' : btnTxt))));
+            if (metalArr.some(m => m.includes(key) || m.includes(btnTxt) || btnTxt.includes(m))) {
               btn.classList.add('active');
             }
           });
@@ -1764,6 +1806,8 @@
       return;
     }
 
+    let watchMatrixPrices = null;
+    let watchMatrixEnabled = null;
     const enabledVariants = [];
     if (categoryId === 7) {
       // Loose Diamond: single direct variant
@@ -1774,44 +1818,53 @@
         isEnabled: true
       });
     } else if (categoryId === 9) {
-      // Luxury Watches: Automatically register Swiss & Japan with Moissanite & Lab Grown Diamond
-      enabledVariants.push({
-        metalId: 101, // Japan
-        caratId: 201, // Moissanite
-        priceOverrideUSD: moissanitePriceUSD,
-        isEnabled: true
-      });
-      enabledVariants.push({
-        metalId: 101, // Japan
-        caratId: 202, // Lab Grown
-        priceOverrideUSD: priceUSD,
-        isEnabled: true
-      });
-      enabledVariants.push({
-        metalId: 102, // Swiss
-        caratId: 201, // Moissanite
-        priceOverrideUSD: moissanitePriceUSD + 250,
-        isEnabled: true
-      });
-      enabledVariants.push({
-        metalId: 102, // Swiss
-        caratId: 202, // Lab Grown
-        priceOverrideUSD: priceUSD + 250,
-        isEnabled: true
-      });
+      // Collect editable Watch Movement x Stone x Coverage pricing matrix
+      watchMatrixPrices = {};
+      watchMatrixEnabled = {};
+      const watchChks = document.querySelectorAll('.matrix-watch-chk');
+      if (watchChks.length > 0) {
+        watchChks.forEach(chk => {
+          const k = chk.dataset.comboKey;
+          const pIn = document.querySelector(`.matrix-watch-price[data-combo-key="${k}"]`);
+          const val = pIn && parseFloat(pIn.value) > 0 ? parseFloat(pIn.value) : 1;
+          watchMatrixPrices[k] = val;
+          watchMatrixEnabled[k] = !!chk.checked;
+        });
+        if (!Object.values(watchMatrixEnabled).some(Boolean)) {
+          showToast('Please enable at least 1 Watch Movement x Stone combination in the matrix!', 'warning');
+          return;
+        }
+      }
+      const japanMoiss = (watchMatrixPrices['japan|moissanite|just bezel'] > 0) ? watchMatrixPrices['japan|moissanite|just bezel'] : moissanitePriceUSD;
+      const japanLab = (watchMatrixPrices['japan|lab grown diamond|just bezel'] > 0) ? watchMatrixPrices['japan|lab grown diamond|just bezel'] : priceUSD;
+      const swissMoiss = (watchMatrixPrices['swiss|moissanite|just bezel'] > 0) ? watchMatrixPrices['swiss|moissanite|just bezel'] : (moissanitePriceUSD + 350);
+      const swissLab = (watchMatrixPrices['swiss|lab grown diamond|just bezel'] > 0) ? watchMatrixPrices['swiss|lab grown diamond|just bezel'] : (priceUSD + 350);
+
+      // Keep legacy watch summary fields synced
+      enabledVariants.push({ metalId: 101, caratId: 201, priceOverrideUSD: japanMoiss, isEnabled: true });
+      enabledVariants.push({ metalId: 101, caratId: 202, priceOverrideUSD: japanLab, isEnabled: true });
+      enabledVariants.push({ metalId: 102, caratId: 201, priceOverrideUSD: swissMoiss, isEnabled: true });
+      enabledVariants.push({ metalId: 102, caratId: 202, priceOverrideUSD: swissLab, isEnabled: true });
     } else {
       document.querySelectorAll('.matrix-chk:not(.matrix-watch-chk)').forEach(chk => {
         if (chk.checked) {
           const mId = parseInt(chk.dataset.metalId);
+          const mIds = (chk.dataset.metalIds || String(mId))
+            .split(',')
+            .map(n => parseInt(n))
+            .filter(n => !isNaN(n) && n > 0);
           const cId = parseInt(chk.dataset.caratId);
           const priceInput = document.querySelector(`.matrix-price-input[data-metal-id="${mId}"][data-carat-id="${cId}"]`);
           const varPrice = priceInput && parseFloat(priceInput.value) > 0 ? parseFloat(priceInput.value) : priceUSD;
 
-          enabledVariants.push({
-            metalId: mId,
-            caratId: cId,
-            priceOverrideUSD: varPrice,
-            isEnabled: true
+          // Reflect the single Karat-tier price across Yellow, White, and Rose gold options on website & app API
+          mIds.forEach(targetMetalId => {
+            enabledVariants.push({
+              metalId: targetMetalId,
+              caratId: cId,
+              priceOverrideUSD: varPrice,
+              isEnabled: true
+            });
           });
         }
       });
@@ -1844,7 +1897,9 @@
       diamondShapeId: shapeId,
       diamondType: 'Lab Grown Diamond',
       imageUrls,
-      enabledVariants
+      enabledVariants,
+      watchMatrixPrices,
+      watchMatrixEnabled
     };
 
     const submitBtn = document.getElementById('btnPublishItem');

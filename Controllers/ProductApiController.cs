@@ -392,7 +392,8 @@ namespace SAT1.Controllers
                 .Include(v => v.Metal)
                 .Include(v => v.Carat)
                 .Where(v => v.ProductId == id && v.IsAvailable)
-                .Take(20)
+                .OrderBy(v => v.MetalId)
+                .ThenBy(v => v.CaratId)
                 .Select(v => new
                 {
                     variantId = v.VariantId,

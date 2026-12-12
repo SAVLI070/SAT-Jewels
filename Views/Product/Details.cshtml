@@ -2717,6 +2717,31 @@
     let selectedWatchMovement = 'Japan';
     let selectedWatchStone = 'Moissanite';
     let selectedWatchCoverage = 'Just Bezel';
+    const customWatchMatrix = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.WatchMatrixPrices ?? new Dictionary<string, decimal>()));
+    const customWatchEnabled = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.WatchMatrixEnabled ?? new Dictionary<string, bool>()));
+
+    function syncWatchOptionAvailability() {
+      if (!isWatch || !customWatchEnabled || Object.keys(customWatchEnabled).length === 0) return;
+      const isCovEnabled = (mov, st, cov) => !(`${mov}|${st}|${cov}` in customWatchEnabled) || !!customWatchEnabled[`${mov}|${st}|${cov}`];
+      const movs = ['japan', 'swiss'];
+      const stones = ['moissanite', 'lab grown diamond'];
+      const covs = ['just bezel', 'half ice', 'full ice out'];
+
+      document.getElementById('btnWatchJapan')?.style.setProperty('display', stones.some(s => covs.some(c => isCovEnabled('japan', s, c))) ? '' : 'none');
+      document.getElementById('btnWatchSwiss')?.style.setProperty('display', stones.some(s => covs.some(c => isCovEnabled('swiss', s, c))) ? '' : 'none');
+
+      const curMov = (selectedWatchMovement || 'Japan').toLowerCase().includes('swiss') ? 'swiss' : 'japan';
+      document.getElementById('btnWatchMoiss')?.style.setProperty('display', covs.some(c => isCovEnabled(curMov, 'moissanite', c)) ? '' : 'none');
+      document.getElementById('btnWatchLab')?.style.setProperty('display', covs.some(c => isCovEnabled(curMov, 'lab grown diamond', c)) ? '' : 'none');
+
+      const curSt = (selectedWatchStone || 'Moissanite').toLowerCase().includes('lab') ? 'lab grown diamond' : 'moissanite';
+      document.querySelectorAll('#watchCoverageBtnList .carat-btn').forEach(btn => {
+        const txt = btn.textContent.toLowerCase();
+        const ck = txt.includes('full') ? 'full ice out' : (txt.includes('half') ? 'half ice' : 'just bezel');
+        btn.style.display = isCovEnabled(curMov, curSt, ck) ? '' : 'none';
+      });
+    }
+    if (isWatch) syncWatchOptionAvailability();
 
     const watchPricingMatrix = {
       'japan': {
@@ -2745,6 +2770,7 @@
       }
 
       updateWatchDynamicUI();
+      syncWatchOptionAvailability();
       recalculatePrice();
     }
 
@@ -2760,6 +2786,7 @@
       }
       if (btn) btn.classList.add('active');
       updateWatchDynamicUI();
+      syncWatchOptionAvailability();
       recalculatePrice();
     }
 
@@ -2852,7 +2879,10 @@
         else if (cov.includes('half')) cov = 'half ice';
         else cov = 'just bezel';
 
-        if (basePriceUSD > 0 && basePriceUSD !== 400) {
+        const comboKey = `${mov}|${st}|${cov}`;
+        if (customWatchMatrix && typeof customWatchMatrix[comboKey] === 'number' && customWatchMatrix[comboKey] > 0) {
+          finalPrice = Math.max(1, Math.round(customWatchMatrix[comboKey]));
+        } else if (basePriceUSD > 0 && basePriceUSD !== 400) {
           const covDelta = cov === 'full ice out' ? 350 : (cov === 'half ice' ? 170 : 0);
           const movDelta = mov === 'swiss' ? 350 : 0;
           const watchBase = st === 'lab grown diamond'

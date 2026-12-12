@@ -1203,12 +1203,31 @@ namespace SAT1.BAL
                     }
 
                     decimal resolvedMoissPrice = catItemSync?.MoissanitePrice ?? 0m;
+                    Dictionary<string, decimal>? watchMatrixPrices = null;
+                    Dictionary<string, bool>? watchMatrixEnabled = null;
                     if (p.CategoryId == 9)
                     {
                         var watchMoissVar = p.Variants?.FirstOrDefault(v => v.MetalId == 101 && v.CaratId == 201 && v.Price > 0);
                         if (watchMoissVar != null)
                         {
                             resolvedMoissPrice = watchMoissVar.Price;
+                        }
+                        var watchPrefix = $"{p.ProductId}|";
+                        var watchRules = await _context.DynamicPricingRules
+                            .AsNoTracking()
+                            .Where(r => r.RuleType == "WatchVariant" && r.Code.StartsWith(watchPrefix))
+                            .OrderBy(r => r.DisplayOrder)
+                            .ToListAsync();
+                        if (watchRules.Any())
+                        {
+                            watchMatrixPrices = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+                            watchMatrixEnabled = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+                            foreach (var wr in watchRules)
+                            {
+                                var k = wr.Code.Substring(watchPrefix.Length);
+                                watchMatrixPrices[k] = wr.PriceOffsetUSD;
+                                watchMatrixEnabled[k] = wr.IsActive;
+                            }
                         }
                     }
 
@@ -1227,7 +1246,9 @@ namespace SAT1.BAL
                         CaratOptions = string.Join("|", caratVariants),
                         IsActive = p.IsActive,
                         CreatedAt = p.CreatedAt,
-                        Variants = variantDtoList
+                        Variants = variantDtoList,
+                        WatchMatrixPrices = watchMatrixPrices,
+                        WatchMatrixEnabled = watchMatrixEnabled
                     };
                 }
             }

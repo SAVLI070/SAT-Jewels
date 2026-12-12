@@ -19,5 +19,7 @@ namespace SAT1.Models
         public string DiamondType { get; set; } = "Lab Grown Diamond";
         public List<string> ImageUrls { get; set; } = new();
         public List<ProductVariantMatrixItemDto> EnabledVariants { get; set; } = new();
+        public Dictionary<string, decimal>? WatchMatrixPrices { get; set; }
+        public Dictionary<string, bool>? WatchMatrixEnabled { get; set; }
     }
 }

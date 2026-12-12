@@ -97,5 +97,11 @@ namespace SAT1.Models
 
         [NotMapped]
         public List<ProductVariantMatrixItemDto>? Variants { get; set; } = new List<ProductVariantMatrixItemDto>();
+
+        [NotMapped]
+        public Dictionary<string, decimal>? WatchMatrixPrices { get; set; }
+
+        [NotMapped]
+        public Dictionary<string, bool>? WatchMatrixEnabled { get; set; }
     }
 }

@@ -521,6 +521,37 @@ namespace SAT1.BAL
                 caratOptionsStr = string.Join("|", stoneList);
                 decimal watchMoiss = dto.MoissanitePriceUSD > 0 ? dto.MoissanitePriceUSD : Math.Round(dto.PriceUSD * 0.55m);
                 itemSpec = $"Luxury Timepiece | MoissPrice:{watchMoiss} | 41 mm | Stainless Steel | Sapphire Glass | 50m Water Resistance | {dto.Title.Trim()}";
+
+                // Persist per-watch editable pricing matrix (Movement x Stone x Coverage) into DynamicPricingRules
+                var watchPrefix = $"{product.ProductId}|";
+                var existingWatchRules = await _context.DynamicPricingRules
+                    .Where(r => r.RuleType == "WatchVariant" && r.Code.StartsWith(watchPrefix))
+                    .ToListAsync();
+                if (existingWatchRules.Any())
+                {
+                    _context.DynamicPricingRules.RemoveRange(existingWatchRules);
+                }
+                if (dto.WatchMatrixPrices != null && dto.WatchMatrixPrices.Count > 0)
+                {
+                    int wOrder = 1;
+                    foreach (var kv in dto.WatchMatrixPrices)
+                    {
+                        var comboKey = (kv.Key ?? "").Trim().ToLowerInvariant();
+                        if (string.IsNullOrWhiteSpace(comboKey)) continue;
+                        bool isEnabled = dto.WatchMatrixEnabled == null || !dto.WatchMatrixEnabled.TryGetValue(kv.Key, out bool en) || en;
+                        _context.DynamicPricingRules.Add(new DynamicPricingRule
+                        {
+                            RuleType = "WatchVariant",
+                            Code = $"{product.ProductId}|{comboKey}",
+                            DisplayName = comboKey,
+                            PriceOffsetUSD = kv.Value,
+                            IsActive = isEnabled,
+                            DisplayOrder = wOrder++,
+                            UpdatedAt = DateTime.UtcNow
+                        });
+                    }
+                }
+                await _context.SaveChangesAsync();
             }
             else if (dto.CategoryId == 7)
             {
