@@ -178,6 +178,35 @@
         }
     }
 
+    var exactVariantMap = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+    string defaultMetalName = metalList.FirstOrDefault()?.Name ?? (isLooseDiamond ? "Loose Diamond" : (isWatch ? "Japan" : "14K Yellow Gold"));
+    string defaultCaratLabel = caratList.FirstOrDefault()?.Label ?? (isLooseDiamond ? "Certified" : (isWatch ? "Moissanite" : "1.50 CT"));
+    if (!isWatch && !isLooseDiamond && Model.Variants != null && Model.Variants.Any())
+    {
+        foreach (var v in Model.Variants)
+        {
+            if (v.IsEnabled && v.PriceOverrideUSD > 0 && !string.IsNullOrWhiteSpace(v.MetalName) && !string.IsNullOrWhiteSpace(v.CaratLabel))
+            {
+                exactVariantMap[$"{v.MetalName.Trim().ToLowerInvariant()}|{v.CaratLabel.Trim().ToLowerInvariant()}"] = v.PriceOverrideUSD;
+            }
+        }
+        var validMetalNames = new HashSet<string>(metalList.Select(m => (string)m.Name), StringComparer.OrdinalIgnoreCase);
+        var validCaratLabels = new HashSet<string>(caratList.Select(c => (string)c.Label), StringComparer.OrdinalIgnoreCase);
+        var bestMatch = Model.Variants
+            .Where(v => v.IsEnabled && v.PriceOverrideUSD > 0 &&
+                        !string.IsNullOrWhiteSpace(v.MetalName) && validMetalNames.Contains(v.MetalName) &&
+                        !string.IsNullOrWhiteSpace(v.CaratLabel) && validCaratLabels.Contains(v.CaratLabel))
+            .OrderBy(v => Math.Abs(v.PriceOverrideUSD - Model.Price))
+            .ThenBy(v => v.MetalId)
+            .ThenBy(v => v.CaratId)
+            .FirstOrDefault();
+        if (bestMatch != null)
+        {
+            defaultMetalName = bestMatch.MetalName!;
+            defaultCaratLabel = bestMatch.CaratLabel!;
+        }
+    }
+
     var baseUrl = $"{Context.Request.Scheme}://{Context.Request.Host}";
     var prodCanonical = $"{baseUrl}/Product/Details/{Model.Id}";
     var absoluteImg = mainImage.StartsWith("http") ? mainImage : $"{baseUrl}{mainImage}";
@@ -1768,11 +1797,11 @@
           @if (metalList.Count > 0)
           {
             <div style="margin-top: 6px;">
-              <div class="opt-label">Metal Purity &amp; Color: <span id="lblMetal">@(metalList.FirstOrDefault()?.Name ?? "14K Yellow Gold")</span></div>
+              <div class="opt-label">Metal Purity &amp; Color: <span id="lblMetal">@defaultMetalName</span></div>
               <div class="metal-swatch-list">
                 @foreach (var metal in metalList)
                 {
-                  var isDef = (metal == metalList.First());
+                  var isDef = string.Equals(metal.Name, defaultMetalName, StringComparison.OrdinalIgnoreCase);
                   <button type="button" class="metal-swatch-btn @(isDef ? "active" : "")" onclick="setMetal('@metal.Name', this)">
                     <i class="fa-solid fa-ring"></i> @metal.Name
                   </button>
@@ -1785,11 +1814,11 @@
           @if (caratList.Count > 0)
           {
             <div>
-              <div class="opt-label">Center Diamond Size: <span id="lblCarat">@(caratList.FirstOrDefault()?.Label ?? "1.50 CT")</span></div>
+              <div class="opt-label">Center Diamond Size: <span id="lblCarat">@defaultCaratLabel</span></div>
               <div class="carat-btn-list">
                 @foreach (var carat in caratList)
                 {
-                  var isDef = (carat == caratList.First());
+                  var isDef = string.Equals(carat.Label, defaultCaratLabel, StringComparison.OrdinalIgnoreCase);
                   <button type="button" class="carat-btn @(isDef ? "active" : "")" onclick="setCarat('@carat.Label', this)">
                     @carat.Label
                   </button>
@@ -2530,9 +2559,10 @@
     const basePriceUSD = @Model.Price;
     const moissaniteBasePriceUSD = @(Model.MoissanitePrice > 0 ? Model.MoissanitePrice : Math.Round(Model.Price * 0.55m));
     let currentStoneType = 'LabGrownDiamond'; // 'LabGrownDiamond' or 'Moissanite'
-    let selectedMetal = '@(metalList.FirstOrDefault()?.Name ?? (isLooseDiamond ? "Loose Diamond" : (isWatch ? "316L Stainless Steel" : "14K Yellow Gold")))';
-    let selectedCarat = '@(caratList.FirstOrDefault()?.Label ?? (isLooseDiamond ? "Certified" : (isWatch ? "40mm Case" : "1.50 CT")))';
+    let selectedMetal = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(defaultMetalName));
+    let selectedCarat = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(defaultCaratLabel));
     let selectedRingSize = isLooseDiamond ? 'Loose Gem' : (isWatch ? 'Standard Watch Fit' : 'US 6.0 (16.5mm)');
+    const exactVariantPrices = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(exactVariantMap));
 
     // Metal, Carat & Ring Size Adjustments Pre-populated from Server
     let metalAdjustments = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(metalList.ToDictionary(m => (string)m.Name, m => (decimal)m.Offset)));
@@ -2868,8 +2898,26 @@
       const caratAdj = isLooseDiamond ? 0 : (caratAdjustments[selectedCarat] || 0);
       const ringSizeAdj = (isLooseDiamond || isWatch) ? 0 : (ringSizeAdjustments[selectedRingSize] || 0);
 
-      const activeBasePrice = isWatch ? basePriceUSD : ((currentStoneType === 'Moissanite') ? moissaniteBasePriceUSD : basePriceUSD);
-      let finalPrice = isLooseDiamond ? Math.round(basePriceUSD) : Math.max(1, Math.round(activeBasePrice + metalAdj + caratAdj + ringSizeAdj));
+      const lookupKey = `${(selectedMetal || '').trim().toLowerCase()}|${(selectedCarat || '').trim().toLowerCase()}`;
+      const exactLabPrice = (!isLooseDiamond && !isWatch && exactVariantPrices && exactVariantPrices[lookupKey] > 0)
+        ? exactVariantPrices[lookupKey]
+        : 0;
+
+      let finalPrice;
+      if (isLooseDiamond) {
+        finalPrice = Math.round(basePriceUSD);
+      } else if (exactLabPrice > 0) {
+        const moissRatio = (basePriceUSD > 0 && moissaniteBasePriceUSD > 0)
+          ? (moissaniteBasePriceUSD / basePriceUSD)
+          : 0.55;
+        const stoneAdjusted = (currentStoneType === 'Moissanite')
+          ? Math.max(1, Math.round(exactLabPrice * moissRatio))
+          : exactLabPrice;
+        finalPrice = Math.max(1, Math.round(stoneAdjusted + ringSizeAdj));
+      } else {
+        const activeBasePrice = isWatch ? basePriceUSD : ((currentStoneType === 'Moissanite') ? moissaniteBasePriceUSD : basePriceUSD);
+        finalPrice = Math.max(1, Math.round(activeBasePrice + metalAdj + caratAdj + ringSizeAdj));
+      }
 
       if (isWatch) {
         const mov = (selectedWatchMovement || 'Japan').toLowerCase().includes('swiss') ? 'swiss' : 'japan';

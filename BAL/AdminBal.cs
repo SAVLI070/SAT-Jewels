@@ -566,20 +566,21 @@ namespace SAT1.BAL
                 var metalIds = dto.EnabledVariants?.Where(v => v.IsEnabled && v.MetalId > 0).Select(v => v.MetalId).Distinct().ToList() ?? new List<long>();
                 var caratIds = dto.EnabledVariants?.Where(v => v.IsEnabled && v.CaratId > 0).Select(v => v.CaratId).Distinct().ToList() ?? new List<long>();
 
-                var metalDb = await _context.Metals.Where(m => metalIds.Contains(m.Id)).ToListAsync();
-                var caratDb = await _context.CaratOptions.Where(c => caratIds.Contains(c.Id)).ToListAsync();
+                var metalMap = await _context.Metals.Where(m => metalIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id);
+                var caratMap = await _context.CaratOptions.Where(c => caratIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id);
 
-                var metalStrings = metalDb.Select(m => {
-                    var firstVar = dto.EnabledVariants?.FirstOrDefault(v => v.MetalId == m.Id && v.IsEnabled);
-                    decimal diff = firstVar != null && firstVar.PriceOverrideUSD > 0 ? (firstVar.PriceOverrideUSD - dto.PriceUSD) : 0m;
-                    return diff != 0 ? $"{m.Name} ({(diff >= 0 ? "+" : "")}{diff:F0} USD)" : m.Name;
-                }).ToList();
+                var variantTuples = (dto.EnabledVariants ?? new List<ProductVariantMatrixItemDto>())
+                    .Where(v => v.IsEnabled && v.MetalId > 0 && metalMap.ContainsKey(v.MetalId))
+                    .Select(v => (
+                        v.MetalId,
+                        metalMap[v.MetalId].Name,
+                        v.CaratId,
+                        caratMap.ContainsKey(v.CaratId) ? caratMap[v.CaratId].Label : "",
+                        caratMap.ContainsKey(v.CaratId) ? caratMap[v.CaratId].CaratWeight : 0m,
+                        v.PriceOverrideUSD > 0 ? v.PriceOverrideUSD : dto.PriceUSD))
+                    .ToList();
 
-                var caratStrings = caratDb.Select(c => {
-                    var firstVar = dto.EnabledVariants?.FirstOrDefault(v => v.CaratId == c.Id && v.IsEnabled);
-                    decimal diff = firstVar != null && firstVar.PriceOverrideUSD > 0 ? (firstVar.PriceOverrideUSD - dto.PriceUSD) : 0m;
-                    return diff != 0 ? $"{c.Label} ({(diff >= 0 ? "+" : "")}{diff:F0} USD)" : c.Label;
-                }).ToList();
+                var (metalStrings, caratStrings) = CatalogBal.BuildConsistentVariantOptionStrings(variantTuples, dto.PriceUSD);
 
                 metalOptionsStr = string.Join("|", metalStrings);
                 caratOptionsStr = string.Join("|", caratStrings);

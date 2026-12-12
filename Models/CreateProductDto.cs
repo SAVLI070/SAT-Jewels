@@ -6,6 +6,8 @@ namespace SAT1.Models
         public long CaratId { get; set; }
         public decimal PriceOverrideUSD { get; set; }
         public bool IsEnabled { get; set; } = true;
+        public string? MetalName { get; set; }
+        public string? CaratLabel { get; set; }
     }
 
     public class CreateProductDto

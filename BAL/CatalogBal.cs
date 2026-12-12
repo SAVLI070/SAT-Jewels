@@ -1099,7 +1099,13 @@ namespace SAT1.BAL
 
                     if (p.Variants != null && p.Variants.Any())
                     {
-                        foreach (var v in p.Variants)
+                        var orderedVariants = p.Variants
+                            .OrderBy(v => v.Carat?.CaratWeight ?? 0m)
+                            .ThenBy(v => v.MetalId)
+                            .ThenBy(v => v.CaratId)
+                            .ToList();
+
+                        foreach (var v in orderedVariants)
                         {
                             if (v.MetalId > 0)
                             {
@@ -1108,29 +1114,27 @@ namespace SAT1.BAL
                                     MetalId = v.MetalId,
                                     CaratId = v.CaratId ?? 0,
                                     PriceOverrideUSD = v.Price,
-                                    IsEnabled = v.IsAvailable
+                                    IsEnabled = v.IsAvailable,
+                                    MetalName = v.Metal?.Name,
+                                    CaratLabel = v.Carat?.Label
                                 });
                             }
                         }
 
-                        // Build Bianca Chiara format metal differential strings (respecting disabled /Admin/Pricing metals)
-                        var distinctMetals = p.Variants.Where(v => v.Metal != null).Select(v => v.Metal!).GroupBy(m => m.Id).Select(g => g.First()).ToList();
-                        foreach (var m in distinctMetals)
-                        {
-                            if (p.CategoryId != 7 && p.CategoryId != 9 && IsMetalDisabled(m.Name)) continue;
-                            var firstVar = p.Variants.FirstOrDefault(v => v.MetalId == m.Id);
-                            decimal offset = firstVar != null && firstVar.Price > 0 ? (firstVar.Price - p.BasePriceUSD) : 0m;
-                            metalVariants.Add(offset != 0 ? $"{m.Name} ({(offset >= 0 ? "+" : "")}{offset:F0} USD)" : m.Name);
-                        }
+                        var variantTuples = orderedVariants
+                            .Where(v => v.Metal != null && (p.CategoryId == 7 || p.CategoryId == 9 || (!IsMetalDisabled(v.Metal.Name) && (v.Carat == null || !IsCaratDisabled(v.Carat.CaratWeight, v.Carat.Label)))))
+                            .Select(v => (
+                                v.MetalId,
+                                v.Metal!.Name,
+                                v.CaratId ?? 0,
+                                v.Carat?.Label ?? "",
+                                v.Carat?.CaratWeight ?? 0m,
+                                v.Price))
+                            .ToList();
 
-                        var distinctCarats = p.Variants.Where(v => v.Carat != null).Select(v => v.Carat!).GroupBy(c => c.Id).Select(g => g.First()).ToList();
-                        foreach (var c in distinctCarats)
-                        {
-                            if (p.CategoryId != 7 && p.CategoryId != 9 && IsCaratDisabled(c.CaratWeight, c.Label)) continue;
-                            var firstVar = p.Variants.FirstOrDefault(v => v.CaratId == c.Id);
-                            decimal offset = firstVar != null && firstVar.Price > 0 ? (firstVar.Price - p.BasePriceUSD) : 0m;
-                            caratVariants.Add(offset != 0 ? $"{c.Label} ({(offset >= 0 ? "+" : "")}{offset:F0} USD)" : c.Label);
-                        }
+                        var (builtMetals, builtCarats) = BuildConsistentVariantOptionStrings(variantTuples, p.BasePriceUSD);
+                        metalVariants.AddRange(builtMetals);
+                        caratVariants.AddRange(builtCarats);
                     }
 
                     CatalogItem? catItemSync = await _context.CatalogItems.AsNoTracking().FirstOrDefaultAsync(c => c.Id == $"sat-prod-{p.ProductId}" || c.Id == p.ProductId.ToString());
@@ -1350,6 +1354,49 @@ namespace SAT1.BAL
             return await _adminBal.DeleteProductAsync(id);
         }
 
+        public static (List<string> MetalOptions, List<string> CaratOptions) BuildConsistentVariantOptionStrings(
+            IReadOnlyCollection<(long MetalId, string MetalName, long CaratId, string CaratLabel, decimal CaratWeight, decimal Price)> variants,
+            decimal referenceBasePrice)
+        {
+            var metalOptions = new List<string>();
+            var caratOptions = new List<string>();
+            if (variants == null || variants.Count == 0) return (metalOptions, caratOptions);
+
+            // Pick one consistent anchor variant closest to referenceBasePrice so 1D metal & carat offsets never double-subtract
+            var anchor = variants
+                .Where(v => v.Price > 0)
+                .OrderBy(v => Math.Abs(v.Price - referenceBasePrice))
+                .ThenBy(v => v.CaratWeight)
+                .ThenBy(v => v.MetalId)
+                .FirstOrDefault();
+
+            decimal anchorPrice = anchor.Price > 0 ? anchor.Price : referenceBasePrice;
+
+            foreach (var m in variants.GroupBy(v => v.MetalId).OrderBy(g => g.Key))
+            {
+                var sample = m.First();
+                var matchAtAnchorCarat = anchor.CaratId > 0
+                    ? m.FirstOrDefault(v => v.CaratId == anchor.CaratId && v.Price > 0)
+                    : default;
+                var picked = matchAtAnchorCarat.Price > 0 ? matchAtAnchorCarat : m.FirstOrDefault(v => v.Price > 0);
+                decimal offset = picked.Price > 0 ? (picked.Price - anchorPrice) : 0m;
+                metalOptions.Add(offset != 0 ? $"{sample.MetalName} ({(offset >= 0 ? "+" : "")}{offset:F0} USD)" : sample.MetalName);
+            }
+
+            foreach (var c in variants.Where(v => v.CaratId > 0 && !string.IsNullOrWhiteSpace(v.CaratLabel)).GroupBy(v => v.CaratId).OrderBy(g => g.First().CaratWeight).ThenBy(g => g.Key))
+            {
+                var sample = c.First();
+                var matchAtAnchorMetal = anchor.MetalId > 0
+                    ? c.FirstOrDefault(v => v.MetalId == anchor.MetalId && v.Price > 0)
+                    : default;
+                var picked = matchAtAnchorMetal.Price > 0 ? matchAtAnchorMetal : c.FirstOrDefault(v => v.Price > 0);
+                decimal offset = picked.Price > 0 ? (picked.Price - anchorPrice) : 0m;
+                caratOptions.Add(offset != 0 ? $"{sample.CaratLabel} ({(offset >= 0 ? "+" : "")}{offset:F0} USD)" : sample.CaratLabel);
+            }
+
+            return (metalOptions, caratOptions);
+        }
+
         public async Task<(bool isValid, decimal serverValidatedPrice, string itemName, string errorMessage)> CalculateServerValidatedPriceAsync(string itemId, string? selectedMetal, string? selectedCarat, string? selectedRingSize = null, string? selectedStone = null)
         {
             var item = await GetCatalogItemByIdAsync(itemId);
@@ -1358,13 +1405,38 @@ namespace SAT1.BAL
                 return (false, 0, "", "Product not found in database.");
             }
 
-            decimal basePrice = (selectedStone != null && selectedStone.Contains("Moissanite", StringComparison.OrdinalIgnoreCase)) 
+            decimal ringSizeDelta = ParsePriceDelta(selectedRingSize);
+            bool isMoissanite = selectedStone != null && selectedStone.Contains("Moissanite", StringComparison.OrdinalIgnoreCase);
+
+            // Authoritative 2D Metal x Carat lookup when product variants exist
+            if (item.CategoryId != "7" && item.CategoryId != "9" && item.Variants != null && item.Variants.Any() && !string.IsNullOrWhiteSpace(selectedMetal) && !string.IsNullOrWhiteSpace(selectedCarat))
+            {
+                var cleanMetal = selectedMetal.Split('(')[0].Trim();
+                var cleanCarat = selectedCarat.Split('(')[0].Trim();
+                var matchedVar = item.Variants.FirstOrDefault(v =>
+                    v.IsEnabled && v.PriceOverrideUSD > 0 &&
+                    string.Equals(v.MetalName?.Trim(), cleanMetal, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(v.CaratLabel?.Trim(), cleanCarat, StringComparison.OrdinalIgnoreCase));
+
+                if (matchedVar != null)
+                {
+                    decimal stoneRatio = (item.PriceUSD > 0 && item.MoissanitePriceUSD > 0)
+                        ? (item.MoissanitePriceUSD / item.PriceUSD)
+                        : 0.55m;
+                    decimal variantBase = isMoissanite
+                        ? Math.Max(1m, Math.Round(matchedVar.PriceOverrideUSD * stoneRatio))
+                        : matchedVar.PriceOverrideUSD;
+                    decimal exactTotal = Math.Max(1m, Math.Round(variantBase + ringSizeDelta));
+                    return (true, exactTotal, item.Name, "");
+                }
+            }
+
+            decimal basePrice = isMoissanite
                 ? item.MoissanitePriceUSD 
                 : item.PriceUSD;
 
             decimal metalDelta = ParsePriceDelta(selectedMetal);
             decimal caratDelta = ParsePriceDelta(selectedCarat);
-            decimal ringSizeDelta = ParsePriceDelta(selectedRingSize);
 
             decimal finalAuthoritativePrice = Math.Max(0, basePrice + metalDelta + caratDelta + ringSizeDelta);
 
