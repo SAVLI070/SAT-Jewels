@@ -85,6 +85,15 @@ namespace SAT1.BAL
             }
         }
 
+        public static Microsoft.Extensions.Primitives.IChangeToken GetResetToken() =>
+            new CancellationChangeToken(_pagedCatalogResetToken.Token);
+
+        public static void ResetAllCaches()
+        {
+            var oldToken = Interlocked.Exchange(ref _pagedCatalogResetToken, new CancellationTokenSource());
+            try { oldToken.Cancel(); oldToken.Dispose(); } catch { }
+        }
+
         public void InvalidateCache()
         {
             _cache.Remove("Catalog_PublicCategories");
@@ -94,8 +103,7 @@ namespace SAT1.BAL
             _cache.Remove("Global_Metals");
             _cache.Remove("Global_Carats");
 
-            var oldToken = Interlocked.Exchange(ref _pagedCatalogResetToken, new CancellationTokenSource());
-            try { oldToken.Cancel(); oldToken.Dispose(); } catch { }
+            ResetAllCaches();
         }
 
         public async Task<List<DynamicPricingRule>> GetCachedActivePricingRulesAsync()
@@ -104,7 +112,9 @@ namespace SAT1.BAL
             if (!_cache.TryGetValue(cacheKey, out List<DynamicPricingRule>? rules) || rules == null)
             {
                 rules = await _context.DynamicPricingRules.AsNoTracking().ToListAsync();
-                _cache.Set(cacheKey, rules, TimeSpan.FromMinutes(15));
+                _cache.Set(cacheKey, rules, new MemoryCacheEntryOptions()
+                    .SetAbsoluteExpiration(TimeSpan.FromMinutes(15))
+                    .AddExpirationToken(GetResetToken()));
             }
             return rules;
         }
@@ -115,7 +125,9 @@ namespace SAT1.BAL
             if (!_cache.TryGetValue(cacheKey, out List<Metal>? metals) || metals == null)
             {
                 metals = await _context.Metals.AsNoTracking().OrderBy(m => m.Id).ToListAsync();
-                _cache.Set(cacheKey, metals, TimeSpan.FromMinutes(30));
+                _cache.Set(cacheKey, metals, new MemoryCacheEntryOptions()
+                    .SetAbsoluteExpiration(TimeSpan.FromMinutes(30))
+                    .AddExpirationToken(GetResetToken()));
             }
             return metals;
         }
@@ -126,7 +138,9 @@ namespace SAT1.BAL
             if (!_cache.TryGetValue(cacheKey, out List<CaratOption>? carats) || carats == null)
             {
                 carats = await _context.CaratOptions.AsNoTracking().OrderBy(c => c.CaratWeight).ToListAsync();
-                _cache.Set(cacheKey, carats, TimeSpan.FromMinutes(30));
+                _cache.Set(cacheKey, carats, new MemoryCacheEntryOptions()
+                    .SetAbsoluteExpiration(TimeSpan.FromMinutes(30))
+                    .AddExpirationToken(GetResetToken()));
             }
             return carats;
         }
@@ -242,7 +256,9 @@ namespace SAT1.BAL
                 });
             }
 
-            _cache.Set(cacheKey, result, TimeSpan.FromMinutes(10));
+            _cache.Set(cacheKey, result, new MemoryCacheEntryOptions()
+                .SetAbsoluteExpiration(TimeSpan.FromMinutes(10))
+                .AddExpirationToken(GetResetToken()));
             return result;
         }
 
@@ -318,7 +334,9 @@ namespace SAT1.BAL
                 });
             }
 
-            _cache.Set(cacheKey, result, TimeSpan.FromMinutes(10));
+            _cache.Set(cacheKey, result, new MemoryCacheEntryOptions()
+                .SetAbsoluteExpiration(TimeSpan.FromMinutes(10))
+                .AddExpirationToken(GetResetToken()));
             return result;
         }
 
@@ -389,7 +407,9 @@ namespace SAT1.BAL
                 });
             }
 
-            _cache.Set(cacheKey, result, TimeSpan.FromMinutes(5));
+            _cache.Set(cacheKey, result, new MemoryCacheEntryOptions()
+                .SetAbsoluteExpiration(TimeSpan.FromMinutes(5))
+                .AddExpirationToken(GetResetToken()));
             return result;
         }
 
@@ -950,7 +970,7 @@ namespace SAT1.BAL
                         CategoryId = p.CategoryId.ToString(),
                         Spec = $"{p.DefaultMetalType} | {p.DefaultCaratWeight}ct | {p.ProductName}",
                         PriceUSD = p.BasePriceUSD,
-                        ImageUrl = p.Images.OrderBy(i => i.DisplayOrder).Select(i => i.ImagePath).FirstOrDefault() ?? "/assets/ring_1.jpg",
+                        ImageUrl = p.Images.OrderBy(i => i.DisplayOrder).Select(i => i.ImagePath).FirstOrDefault() ?? p.ImagePath ?? Category.GetDefaultImageUrl(p.CategoryId, "", ""),
                         IsActive = p.IsActive,
                         CreatedAt = p.CreatedAt
                     })
@@ -1004,7 +1024,7 @@ namespace SAT1.BAL
                         CategoryId = p.CategoryId.ToString(),
                         Spec = $"{p.DefaultMetalType} | {p.DefaultCaratWeight}ct | {p.ProductName}",
                         PriceUSD = p.BasePriceUSD,
-                        ImageUrl = p.Images.OrderBy(i => i.DisplayOrder).Select(i => i.ImagePath).FirstOrDefault() ?? "/assets/ring_1.jpg",
+                        ImageUrl = p.Images.OrderBy(i => i.DisplayOrder).Select(i => i.ImagePath).FirstOrDefault() ?? p.ImagePath ?? Category.GetDefaultImageUrl(p.CategoryId, "", ""),
                         IsActive = p.IsActive,
                         CreatedAt = p.CreatedAt
                     })
@@ -1036,12 +1056,46 @@ namespace SAT1.BAL
 
                 if (p != null)
                 {
-                    var mainImg = OptimizeCloudinaryUrl(p.Images.OrderBy(i => i.DisplayOrder).FirstOrDefault()?.ImagePath ?? "/assets/ring_1.jpg");
-                    var allImgs = p.Images.OrderBy(i => i.DisplayOrder).Select(i => OptimizeCloudinaryUrl(i.ImagePath)).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct().ToList();
+                    var allImgs = p.Images
+                        .OrderBy(i => i.DisplayOrder)
+                        .Select(i => OptimizeCloudinaryUrl(i.ImagePath))
+                        .Where(s => !string.IsNullOrWhiteSpace(s))
+                        .Distinct()
+                        .ToList();
+
+                    if (!string.IsNullOrWhiteSpace(p.ImagePath))
+                    {
+                        var optMain = OptimizeCloudinaryUrl(p.ImagePath);
+                        if (!string.IsNullOrWhiteSpace(optMain) && !allImgs.Contains(optMain))
+                        {
+                            allImgs.Insert(0, optMain);
+                        }
+                    }
+
+                    var mainImg = allImgs.FirstOrDefault() ?? Category.GetDefaultImageUrl(p.CategoryId, "", "");
+                    if (!allImgs.Any()) allImgs.Add(mainImg);
 
                     var metalVariants = new List<string>();
                     var caratVariants = new List<string>();
                     var variantDtoList = new List<ProductVariantMatrixItemDto>();
+
+                    var inactiveRules = await _context.DynamicPricingRules
+                        .AsNoTracking()
+                        .Where(r => !r.IsActive && (r.RuleType == "Metal" || r.RuleType == "Carat"))
+                        .ToListAsync();
+                    bool IsMetalDisabled(string name) => inactiveRules.Any(r => r.RuleType == "Metal" && (
+                        name.Contains(r.DisplayName, StringComparison.OrdinalIgnoreCase) ||
+                        (name.Contains("10K", StringComparison.OrdinalIgnoreCase) && r.Code.Contains("10k", StringComparison.OrdinalIgnoreCase)) ||
+                        (name.Contains("14K", StringComparison.OrdinalIgnoreCase) && r.Code.Contains("14k", StringComparison.OrdinalIgnoreCase)) ||
+                        (name.Contains("18K", StringComparison.OrdinalIgnoreCase) && r.Code.Contains("18k", StringComparison.OrdinalIgnoreCase)) ||
+                        (name.Contains("Platinum", StringComparison.OrdinalIgnoreCase) && r.Code.Contains("platinum", StringComparison.OrdinalIgnoreCase)) ||
+                        (name.Contains("Silver", StringComparison.OrdinalIgnoreCase) && r.Code.Contains("silver", StringComparison.OrdinalIgnoreCase))
+                    ));
+                    bool IsCaratDisabled(decimal weight, string label) => inactiveRules.Any(r => r.RuleType == "Carat" && (
+                        r.DisplayName.Contains(weight.ToString("0.00"), StringComparison.OrdinalIgnoreCase) ||
+                        r.Code.Contains(weight.ToString("0.00").Replace(".", "_"), StringComparison.OrdinalIgnoreCase) ||
+                        label.Contains(r.DisplayName.Replace(" CT", "").Trim(), StringComparison.OrdinalIgnoreCase)
+                    ));
 
                     if (p.Variants != null && p.Variants.Any())
                     {
@@ -1059,10 +1113,11 @@ namespace SAT1.BAL
                             }
                         }
 
-                        // Build Bianca Chiara format metal differential strings
+                        // Build Bianca Chiara format metal differential strings (respecting disabled /Admin/Pricing metals)
                         var distinctMetals = p.Variants.Where(v => v.Metal != null).Select(v => v.Metal!).GroupBy(m => m.Id).Select(g => g.First()).ToList();
                         foreach (var m in distinctMetals)
                         {
+                            if (p.CategoryId != 7 && p.CategoryId != 9 && IsMetalDisabled(m.Name)) continue;
                             var firstVar = p.Variants.FirstOrDefault(v => v.MetalId == m.Id);
                             decimal offset = firstVar != null && firstVar.Price > 0 ? (firstVar.Price - p.BasePriceUSD) : 0m;
                             metalVariants.Add(offset != 0 ? $"{m.Name} ({(offset >= 0 ? "+" : "")}{offset:F0} USD)" : m.Name);
@@ -1071,26 +1126,25 @@ namespace SAT1.BAL
                         var distinctCarats = p.Variants.Where(v => v.Carat != null).Select(v => v.Carat!).GroupBy(c => c.Id).Select(g => g.First()).ToList();
                         foreach (var c in distinctCarats)
                         {
+                            if (p.CategoryId != 7 && p.CategoryId != 9 && IsCaratDisabled(c.CaratWeight, c.Label)) continue;
                             var firstVar = p.Variants.FirstOrDefault(v => v.CaratId == c.Id);
                             decimal offset = firstVar != null && firstVar.Price > 0 ? (firstVar.Price - p.BasePriceUSD) : 0m;
                             caratVariants.Add(offset != 0 ? $"{c.Label} ({(offset >= 0 ? "+" : "")}{offset:F0} USD)" : c.Label);
                         }
                     }
 
-                    CatalogItem? catItemSync = null;
-                    if (metalVariants.Count == 0 || caratVariants.Count == 0 || p.CategoryId == 7 || p.CategoryId == 9)
+                    CatalogItem? catItemSync = await _context.CatalogItems.AsNoTracking().FirstOrDefaultAsync(c => c.Id == $"sat-prod-{p.ProductId}" || c.Id == p.ProductId.ToString());
+                    if (catItemSync != null)
                     {
-                        catItemSync = await _context.CatalogItems.AsNoTracking().FirstOrDefaultAsync(c => c.Id == $"sat-prod-{p.ProductId}" || c.Id == p.ProductId.ToString());
-                        if (catItemSync != null)
+                        if (metalVariants.Count == 0 && !string.IsNullOrWhiteSpace(catItemSync.MetalOptions))
                         {
-                            if (metalVariants.Count == 0 && !string.IsNullOrWhiteSpace(catItemSync.MetalOptions))
-                            {
-                                metalVariants = catItemSync.MetalOptions.Split('|', StringSplitOptions.RemoveEmptyEntries).ToList();
-                            }
-                            if (caratVariants.Count == 0 && !string.IsNullOrWhiteSpace(catItemSync.CaratOptions))
-                            {
-                                caratVariants = catItemSync.CaratOptions.Split('|', StringSplitOptions.RemoveEmptyEntries).ToList();
-                            }
+                            metalVariants = catItemSync.MetalOptions.Split('|', StringSplitOptions.RemoveEmptyEntries)
+                                .Where(m => p.CategoryId == 7 || p.CategoryId == 9 || !IsMetalDisabled(m))
+                                .ToList();
+                        }
+                        if (caratVariants.Count == 0 && !string.IsNullOrWhiteSpace(catItemSync.CaratOptions))
+                        {
+                            caratVariants = catItemSync.CaratOptions.Split('|', StringSplitOptions.RemoveEmptyEntries).ToList();
                         }
                     }
 
@@ -1099,16 +1153,17 @@ namespace SAT1.BAL
                         var pricingRules = await GetCachedActivePricingRulesAsync();
                         var defaultMetals = await GetCachedMetalsAsync();
                         metalVariants = defaultMetals.Select(m => {
-                            var rule = pricingRules.FirstOrDefault(r => r.IsActive && r.RuleType == "Metal" && (
+                            var rule = pricingRules.FirstOrDefault(r => r.RuleType == "Metal" && (
                                 (m.Name.Contains("10K") && r.Code.Contains("10k")) ||
                                 (m.Name.Contains("14K") && r.Code.Contains("14k")) ||
                                 (m.Name.Contains("18K") && r.Code.Contains("18k")) ||
                                 (m.Name.Contains("Platinum") && r.Code.Contains("platinum")) ||
                                 (m.Name.Contains("Silver") && r.Code.Contains("silver"))
                             ));
+                            if (rule != null && !rule.IsActive) return null;
                             decimal offset = rule?.PriceOffsetUSD ?? (m.Name.Contains("14K") ? 180 : m.Name.Contains("18K") ? 480 : m.Name.Contains("Platinum") ? 850 : 0);
                             return $"{m.Name} (+{offset:F0} USD)";
-                        }).ToList();
+                        }).Where(s => s != null).Cast<string>().ToList();
                     }
 
                     if (caratVariants.Count == 0 && p.CategoryId != 7 && p.CategoryId != 9)
@@ -1116,14 +1171,15 @@ namespace SAT1.BAL
                         var pricingRules = await GetCachedActivePricingRulesAsync();
                         var defaultCarats = await GetCachedCaratsAsync();
                         caratVariants = defaultCarats.Select(c => {
-                            var rule = pricingRules.FirstOrDefault(r => r.IsActive && r.RuleType == "Carat" && (
+                            var rule = pricingRules.FirstOrDefault(r => r.RuleType == "Carat" && (
                                 r.DisplayName.Contains(c.CaratWeight.ToString("0.00")) || 
                                 r.Code.Contains(c.CaratWeight.ToString("0.00").Replace(".", "_")) ||
                                 c.Label.Contains(r.DisplayName.Replace(" CT", "").Trim())
                             ));
+                            if (rule != null && !rule.IsActive) return null;
                             decimal offset = rule?.PriceOffsetUSD ?? (c.CaratWeight >= 3.0m ? 2600 : c.CaratWeight >= 2.0m ? 1100 : c.CaratWeight >= 1.5m ? 450 : 0);
                             return $"{c.Label} (+{offset:F0} USD)";
-                        }).ToList();
+                        }).Where(s => s != null).Cast<string>().ToList();
                     }
 
                     string finalSpec;
@@ -1146,6 +1202,16 @@ namespace SAT1.BAL
                         finalSpec = $"{p.DefaultMetalType} | {p.DefaultCaratWeight}ct GIA {p.DiamondClarity} | {p.ProductName}";
                     }
 
+                    decimal resolvedMoissPrice = catItemSync?.MoissanitePrice ?? 0m;
+                    if (p.CategoryId == 9)
+                    {
+                        var watchMoissVar = p.Variants?.FirstOrDefault(v => v.MetalId == 101 && v.CaratId == 201 && v.Price > 0);
+                        if (watchMoissVar != null)
+                        {
+                            resolvedMoissPrice = watchMoissVar.Price;
+                        }
+                    }
+
                     return new CatalogItem
                     {
                         Id = $"sat-prod-{p.ProductId}",
@@ -1154,11 +1220,12 @@ namespace SAT1.BAL
                         DiamondShapeId = p.DiamondShapeId,
                         Spec = finalSpec,
                         PriceUSD = p.BasePriceUSD,
+                        MoissanitePrice = resolvedMoissPrice,
                         ImageUrl = mainImg,
                         GalleryImages = string.Join(",", allImgs),
                         MetalOptions = string.Join("|", metalVariants),
                         CaratOptions = string.Join("|", caratVariants),
-                        IsActive = true,
+                        IsActive = p.IsActive,
                         CreatedAt = p.CreatedAt,
                         Variants = variantDtoList
                     };
@@ -1176,20 +1243,22 @@ namespace SAT1.BAL
         {
             if (string.IsNullOrWhiteSpace(id)) return null;
 
-            string cacheKey = $"CatalogItem_{id.Trim().ToLower()}";
+            var cleanId = id.Trim().Replace("sat-prod-", "").Replace("sat-local-", "");
+            string cacheKey = $"CatalogItem_{cleanId.ToLower()}";
             if (_cache.TryGetValue(cacheKey, out CatalogItem? cached) && cached != null)
             {
                 return cached;
             }
 
             // 1. Try numeric ProductId extraction (e.g., sat-prod-101 or 101)
-            var cleanId = id.Replace("sat-prod-", "").Replace("sat-local-", "");
             if (long.TryParse(cleanId, out long numericProductId))
             {
                 var dbProd = await GetProductByNumericIdAsync(numericProductId);
                 if (dbProd != null)
                 {
-                    _cache.Set(cacheKey, dbProd, TimeSpan.FromMinutes(10));
+                    _cache.Set(cacheKey, dbProd, new MemoryCacheEntryOptions()
+                        .SetAbsoluteExpiration(TimeSpan.FromMinutes(10))
+                        .AddExpirationToken(GetResetToken()));
                     return dbProd;
                 }
             }
@@ -1230,7 +1299,9 @@ namespace SAT1.BAL
                     // Fall back to pre-existing catalogItem.MetalOptions and CaratOptions
                 }
 
-                _cache.Set(cacheKey, catalogItem, TimeSpan.FromMinutes(10));
+                _cache.Set(cacheKey, catalogItem, new MemoryCacheEntryOptions()
+                    .SetAbsoluteExpiration(TimeSpan.FromMinutes(10))
+                    .AddExpirationToken(GetResetToken()));
                 return catalogItem;
             }
 

@@ -3,7 +3,9 @@
     var title = (ViewData["Title"] ?? "SAT Jewel | Buy Certified Lab Grown Diamond Engagement Rings & Fine Jewelry").ToString();
     var description = (ViewData["Description"] ?? "Shop bespoke fine jewelry, certified lab grown diamond engagement rings, solitaires, and wedding bands online at factory-direct pricing. 100% GIA & IGI certified diamonds with free insured worldwide shipping.").ToString();
     var keywords = (ViewData["Keywords"] ?? "Sat jewel, SAT Jewel, buy jewelry online, diamond engagement rings, lab grown diamonds, lab grown diamond engagement rings, solitaire diamond ring, custom engagement rings, moissanite rings, certified diamonds, wedding bands, diamond necklace, diamond earrings, tennis bracelet, fine jewelry USA, GIA certified diamonds").ToString();
-    var canonicalUrl = (ViewData["CanonicalUrl"] ?? $"https://www.satjewel.com{Context.Request.Path}").ToString();
+    var rawPath = Context.Request.Path.Value ?? "/";
+    var canonicalPath = (rawPath.Equals("/Home/Index", StringComparison.OrdinalIgnoreCase) || rawPath.Equals("/Home", StringComparison.OrdinalIgnoreCase)) ? "/" : rawPath;
+    var canonicalUrl = (ViewData["CanonicalUrl"] ?? $"https://www.satjewel.com{canonicalPath}").ToString();
     var ogImage = (ViewData["OgImage"] ?? "https://www.satjewel.com/assets/auth_luxury_highjewelry.jpg").ToString();
     var siteUrl = "https://www.satjewel.com";
     var googleVerificationCode = Configuration["Authentication:Google:SiteVerification"] ?? Configuration["Google:SiteVerification"] ?? ViewData["GoogleSiteVerification"]?.ToString() ?? "m5JgUI0Hel1BZc23xGNxtqE27gXKbAzGnQK-xOMgjZ0";

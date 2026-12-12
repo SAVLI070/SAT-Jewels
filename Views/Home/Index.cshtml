@@ -1,7 +1,7 @@
 @inject SAT1.BAL.CatalogBal CatalogBal
 @inject SAT1.BAL.ReviewBal ReviewBal
 @{
-    ViewData["Title"] = "Fine Jewelry & AI Diamond Intelligence";
+    ViewData["Title"] = "SAT Jewel | Certified Lab-Grown Diamond Engagement Rings & Fine Jewelry";
     var catCounts = ViewBag.CategoryCountsByNumericId as Dictionary<long, int> ?? new Dictionary<long, int>();
     var publicCategories = await CatalogBal.GetPublicCategoriesAsync();
     var googleReviews = await ReviewBal.GetStorefrontPhotoReviewsAsync();
@@ -307,122 +307,177 @@
       <div style="width: 50px; height: 1.5px; background: var(--champagne-gold, #d4b270); margin: 0 auto;"></div>
     </div>
 
-    <!-- Luxury Bento Grid Layout (Matching Image 1: Main Section Ring on Left) -->
+    <!-- Luxury Bento Grid Layout (Synced with Admin Categories Visibility, Names & Custom Covers) -->
+    @{
+      var activeCatMap = (publicCategories ?? new List<SAT1.BAL.CategoryAdminDto>())
+        .GroupBy(c => c.Id)
+        .ToDictionary(g => g.Key, g => g.First());
+      string ResolveBentoImg(string catId, string tunedFallback) {
+        if (!activeCatMap.TryGetValue(catId, out var c) || string.IsNullOrWhiteSpace(c.ImageUrl)) return tunedFallback;
+        // Keep tuned local hero/webp artwork unless Admin uploaded/set a custom image outside legacy defaults
+        if (c.ImageUrl.Contains("/categories/cat_") || c.ImageUrl.StartsWith("/assets/")) return tunedFallback;
+        return SAT1.BAL.CatalogBal.OptimizeCloudinaryUrl(c.ImageUrl, 800);
+      }
+      var standardBentoIds = new HashSet<string> { "1", "9", "7", "2", "5", "4", "6" };
+    }
     <div class="sat-bento-grid">
-      
-      <!-- 1. MAIN SECTION: RINGS (Spans entire Left Side top to bottom) -->
-      <a href="/Product/Category?id=1" class="sat-bento-card sat-bento-card-main-ring" style="text-decoration: none;">
-        <div class="sat-bento-img-wrap">
-          <img src="/assets/hero_slider_1_solitaire.jpg" alt="Curated Fine Engagement Rings" loading="eager" />
-          <div class="sat-bento-overlay-ring"></div>
-        </div>
-        <div class="sat-bento-content sat-bento-content-main">
-          <div>
-            <div class="sat-bento-badge">HAUTE JOAILLERIE</div>
-            <h3 class="sat-bento-title-main">
-              Curated Fine Jewellery,<br />
-              Guaranteed <span class="sat-bento-italic-gold">Flawless</span>
-            </h3>
-            <p class="sat-bento-desc-main">
-              Conflict-free diamonds. Master setters. An intimate salon experience.
-            </p>
+      @if (activeCatMap.Count == 0 || activeCatMap.ContainsKey("1"))
+      {
+        var c1 = activeCatMap.GetValueOrDefault("1");
+        <!-- 1. MAIN SECTION: RINGS (Spans entire Left Side top to bottom) -->
+        <a href="/Product/Category?id=1" class="sat-bento-card sat-bento-card-main-ring" style="text-decoration: none;">
+          <div class="sat-bento-img-wrap">
+            <img src="@ResolveBentoImg("1", "/assets/hero_slider_1_solitaire.jpg")" alt="@(c1?.Name ?? "Curated Fine Engagement Rings")" loading="eager" />
+            <div class="sat-bento-overlay-ring"></div>
           </div>
-          <div class="sat-bento-cta sat-bento-cta-gold">
-            Explore All Rings <i class="fa-solid fa-arrow-right"></i>
+          <div class="sat-bento-content sat-bento-content-main">
+            <div>
+              <div class="sat-bento-badge">HAUTE JOAILLERIE</div>
+              <h3 class="sat-bento-title-main">
+                Curated Fine Jewellery,<br />
+                Guaranteed <span class="sat-bento-italic-gold">Flawless</span>
+              </h3>
+              <p class="sat-bento-desc-main">
+                @(string.IsNullOrWhiteSpace(c1?.Subtitle) ? "Conflict-free diamonds. Master setters. An intimate salon experience." : c1.Subtitle)
+              </p>
+            </div>
+            <div class="sat-bento-cta sat-bento-cta-gold">
+              Explore @(c1?.Name ?? "All Rings") <i class="fa-solid fa-arrow-right"></i>
+            </div>
           </div>
-        </div>
-      </a>
+        </a>
+      }
 
-      <!-- 2. LUXURY WATCHES (Top Center) -->
-      <a href="/Product/Category?id=9" class="sat-bento-card sat-bento-card-watch" style="text-decoration: none;">
-        <div class="sat-bento-img-wrap">
-          <img src="/assets/categories/cat_luxury_watch.webp" alt="Luxury Swiss Horology & Watches" loading="lazy" />
-          <div class="sat-bento-overlay"></div>
-        </div>
-        <div class="sat-bento-content">
-          <div class="sat-bento-tag">SWISS HOROLOGY</div>
-          <h4 class="sat-bento-title">Luxury Watches</h4>
-          <div class="sat-bento-cta">
-            Explore Timepieces <i class="fa-solid fa-arrow-right"></i>
+      @if (activeCatMap.Count == 0 || activeCatMap.ContainsKey("9"))
+      {
+        var c9 = activeCatMap.GetValueOrDefault("9");
+        <!-- 2. LUXURY WATCHES (Top Center) -->
+        <a href="/Product/Category?id=9" class="sat-bento-card sat-bento-card-watch" style="text-decoration: none;">
+          <div class="sat-bento-img-wrap">
+            <img src="@ResolveBentoImg("9", "/assets/categories/cat_luxury_watch.webp")" alt="@(c9?.Name ?? "Luxury Swiss Horology & Watches")" loading="lazy" />
+            <div class="sat-bento-overlay"></div>
           </div>
-        </div>
-      </a>
-
-      <!-- 3. SOLITAIRE SUITE (Top Right) -->
-      <a href="/Product/Category?id=7" class="sat-bento-card sat-bento-card-solitaire" style="text-decoration: none;">
-        <div class="sat-bento-img-wrap">
-          <img src="/assets/categories/cat_diamonds.webp" alt="Solitaire Suite & Loose Diamonds" loading="lazy" />
-          <div class="sat-bento-overlay"></div>
-        </div>
-        <div class="sat-bento-content">
-          <div class="sat-bento-tag">CERTIFIED GEMS</div>
-          <h4 class="sat-bento-title">Solitaire Suite</h4>
-          <div class="sat-bento-cta">
-            Explore Diamonds <i class="fa-solid fa-arrow-right"></i>
+          <div class="sat-bento-content">
+            <div class="sat-bento-tag">SWISS HOROLOGY</div>
+            <h4 class="sat-bento-title">@(c9?.Name ?? "Luxury Watches")</h4>
+            <div class="sat-bento-cta">
+              Explore Timepieces <i class="fa-solid fa-arrow-right"></i>
+            </div>
           </div>
-        </div>
-      </a>
+        </a>
+      }
 
-      <!-- 4. FOR HER / WEDDING RINGS (Middle Left) -->
-      <a href="/Product/Category?id=2" class="sat-bento-card sat-bento-card-forher" style="text-decoration: none;">
-        <div class="sat-bento-img-wrap">
-          <img src="https://res.cloudinary.com/ihcs8m6o/image/upload/f_auto/q_auto/w_800/v1788366771/sat_jewels/categories/cat_2_wedding_rings.jpg" alt="Wedding Rings & Bridal Bands" loading="lazy" />
-          <div class="sat-bento-overlay"></div>
-        </div>
-        <div class="sat-bento-content">
-          <div class="sat-bento-tag">BRIDAL & CEREMONY</div>
-          <h4 class="sat-bento-title">For Her</h4>
-          <div class="sat-bento-cta">
-            Explore Jewellery <i class="fa-solid fa-arrow-right"></i>
+      @if (activeCatMap.Count == 0 || activeCatMap.ContainsKey("7"))
+      {
+        var c7 = activeCatMap.GetValueOrDefault("7");
+        <!-- 3. SOLITAIRE SUITE / DIAMONDS (Top Right) -->
+        <a href="/Product/Category?id=7" class="sat-bento-card sat-bento-card-solitaire" style="text-decoration: none;">
+          <div class="sat-bento-img-wrap">
+            <img src="@ResolveBentoImg("7", "/assets/categories/cat_diamonds.webp")" alt="@(c7?.Name ?? "Solitaire Suite & Loose Diamonds")" loading="lazy" />
+            <div class="sat-bento-overlay"></div>
           </div>
-        </div>
-      </a>
-
-      <!-- 5. FOR ETERNITY / TENNIS BRACELETS (Middle Right) -->
-      <a href="/Product/Category?id=5" class="sat-bento-card sat-bento-card-eternity" style="text-decoration: none;">
-        <div class="sat-bento-img-wrap">
-          <img src="https://res.cloudinary.com/ihcs8m6o/image/upload/f_auto/q_auto/w_800/v1788366777/sat_jewels/categories/cat_5_bracelets.jpg" alt="For Eternity Diamond Tennis Bracelets" loading="lazy" />
-          <div class="sat-bento-overlay"></div>
-        </div>
-        <div class="sat-bento-content">
-          <div class="sat-bento-tag">TENNIS & CUFFS</div>
-          <h4 class="sat-bento-title">For Eternity</h4>
-          <div class="sat-bento-cta">
-            Explore Jewellery <i class="fa-solid fa-arrow-right"></i>
+          <div class="sat-bento-content">
+            <div class="sat-bento-tag">CERTIFIED GEMS</div>
+            <h4 class="sat-bento-title">@(c7?.Name ?? "Solitaire Suite")</h4>
+            <div class="sat-bento-cta">
+              Explore Diamonds <i class="fa-solid fa-arrow-right"></i>
+            </div>
           </div>
-        </div>
-      </a>
+        </a>
+      }
 
-      <!-- 6. DIAMOND PAVÉ / EARRINGS (Bottom Left) -->
-      <a href="/Product/Category?id=4" class="sat-bento-card sat-bento-card-pave" style="text-decoration: none;">
-        <div class="sat-bento-img-wrap">
-          <img src="https://res.cloudinary.com/ihcs8m6o/image/upload/f_auto/q_auto/w_800/v1788366775/sat_jewels/categories/cat_4_earrings.jpg" alt="Diamond Pavé Earrings & Studs" loading="lazy" />
-          <div class="sat-bento-overlay"></div>
-        </div>
-        <div class="sat-bento-content">
-          <div class="sat-bento-tag">ATELIER STUDS</div>
-          <h4 class="sat-bento-title">Diamond Pavé</h4>
-          <div class="sat-bento-cta">
-            Explore <i class="fa-solid fa-arrow-right"></i>
+      @if (activeCatMap.Count == 0 || activeCatMap.ContainsKey("2"))
+      {
+        var c2 = activeCatMap.GetValueOrDefault("2");
+        <!-- 4. FOR HER / WEDDING RINGS (Middle Left) -->
+        <a href="/Product/Category?id=2" class="sat-bento-card sat-bento-card-forher" style="text-decoration: none;">
+          <div class="sat-bento-img-wrap">
+            <img src="@ResolveBentoImg("2", "https://res.cloudinary.com/ihcs8m6o/image/upload/f_auto/q_auto/w_800/v1788366771/sat_jewels/categories/cat_2_wedding_rings.jpg")" alt="@(c2?.Name ?? "Wedding Rings & Bridal Bands")" loading="lazy" />
+            <div class="sat-bento-overlay"></div>
           </div>
-        </div>
-      </a>
-
-      <!-- 7. VAULT EDITIONS / NECKLACES (Bottom Right) -->
-      <a href="/Product/Category?id=6" class="sat-bento-card sat-bento-card-vault" style="text-decoration: none;">
-        <div class="sat-bento-img-wrap">
-          <img src="https://res.cloudinary.com/ihcs8m6o/image/upload/f_auto/q_auto/w_800/v1788366779/sat_jewels/categories/cat_6_necklaces.jpg" alt="Vault Editions Diamond Chokers & Necklaces" loading="lazy" />
-          <div class="sat-bento-overlay"></div>
-        </div>
-        <div class="sat-bento-content">
-          <div class="sat-bento-tag">ROYAL EDITIONS</div>
-          <h4 class="sat-bento-title">Vault Editions</h4>
-          <div class="sat-bento-cta">
-            Explore <i class="fa-solid fa-arrow-right"></i>
+          <div class="sat-bento-content">
+            <div class="sat-bento-tag">BRIDAL & CEREMONY</div>
+            <h4 class="sat-bento-title">@(c2?.Name ?? "For Her")</h4>
+            <div class="sat-bento-cta">
+              Explore Jewellery <i class="fa-solid fa-arrow-right"></i>
+            </div>
           </div>
-        </div>
-      </a>
+        </a>
+      }
 
+      @if (activeCatMap.Count == 0 || activeCatMap.ContainsKey("5"))
+      {
+        var c5 = activeCatMap.GetValueOrDefault("5");
+        <!-- 5. FOR ETERNITY / TENNIS BRACELETS (Middle Right) -->
+        <a href="/Product/Category?id=5" class="sat-bento-card sat-bento-card-eternity" style="text-decoration: none;">
+          <div class="sat-bento-img-wrap">
+            <img src="@ResolveBentoImg("5", "https://res.cloudinary.com/ihcs8m6o/image/upload/f_auto/q_auto/w_800/v1788366777/sat_jewels/categories/cat_5_bracelets.jpg")" alt="@(c5?.Name ?? "For Eternity Diamond Tennis Bracelets")" loading="lazy" />
+            <div class="sat-bento-overlay"></div>
+          </div>
+          <div class="sat-bento-content">
+            <div class="sat-bento-tag">TENNIS & CUFFS</div>
+            <h4 class="sat-bento-title">@(c5?.Name ?? "For Eternity")</h4>
+            <div class="sat-bento-cta">
+              Explore Jewellery <i class="fa-solid fa-arrow-right"></i>
+            </div>
+          </div>
+        </a>
+      }
+
+      @if (activeCatMap.Count == 0 || activeCatMap.ContainsKey("4"))
+      {
+        var c4 = activeCatMap.GetValueOrDefault("4");
+        <!-- 6. DIAMOND PAVÉ / EARRINGS (Bottom Left) -->
+        <a href="/Product/Category?id=4" class="sat-bento-card sat-bento-card-pave" style="text-decoration: none;">
+          <div class="sat-bento-img-wrap">
+            <img src="@ResolveBentoImg("4", "https://res.cloudinary.com/ihcs8m6o/image/upload/f_auto/q_auto/w_800/v1788366775/sat_jewels/categories/cat_4_earrings.jpg")" alt="@(c4?.Name ?? "Diamond Pavé Earrings & Studs")" loading="lazy" />
+            <div class="sat-bento-overlay"></div>
+          </div>
+          <div class="sat-bento-content">
+            <div class="sat-bento-tag">ATELIER STUDS</div>
+            <h4 class="sat-bento-title">@(c4?.Name ?? "Diamond Pavé")</h4>
+            <div class="sat-bento-cta">
+              Explore <i class="fa-solid fa-arrow-right"></i>
+            </div>
+          </div>
+        </a>
+      }
+
+      @if (activeCatMap.Count == 0 || activeCatMap.ContainsKey("6"))
+      {
+        var c6 = activeCatMap.GetValueOrDefault("6");
+        <!-- 7. VAULT EDITIONS / NECKLACES (Bottom Right) -->
+        <a href="/Product/Category?id=6" class="sat-bento-card sat-bento-card-vault" style="text-decoration: none;">
+          <div class="sat-bento-img-wrap">
+            <img src="@ResolveBentoImg("6", "https://res.cloudinary.com/ihcs8m6o/image/upload/f_auto/q_auto/w_800/v1788366779/sat_jewels/categories/cat_6_necklaces.jpg")" alt="@(c6?.Name ?? "Vault Editions Diamond Chokers & Necklaces")" loading="lazy" />
+            <div class="sat-bento-overlay"></div>
+          </div>
+          <div class="sat-bento-content">
+            <div class="sat-bento-tag">ROYAL EDITIONS</div>
+            <h4 class="sat-bento-title">@(c6?.Name ?? "Vault Editions")</h4>
+            <div class="sat-bento-cta">
+              Explore <i class="fa-solid fa-arrow-right"></i>
+            </div>
+          </div>
+        </a>
+      }
+
+      @foreach (var extraCat in (publicCategories ?? new List<SAT1.BAL.CategoryAdminDto>()).Where(c => !standardBentoIds.Contains(c.Id)))
+      {
+        <a href="/Product/Category?id=@extraCat.Id" class="sat-bento-card" style="text-decoration: none;">
+          <div class="sat-bento-img-wrap">
+            <img src="@SAT1.BAL.CatalogBal.OptimizeCloudinaryUrl(extraCat.ImageUrl, 800)" alt="@extraCat.Name" loading="lazy" />
+            <div class="sat-bento-overlay"></div>
+          </div>
+          <div class="sat-bento-content">
+            <div class="sat-bento-tag">@(string.IsNullOrWhiteSpace(extraCat.Badge) ? "COLLECTION" : extraCat.Badge.ToUpperInvariant())</div>
+            <h4 class="sat-bento-title">@extraCat.Name</h4>
+            <div class="sat-bento-cta">
+              Explore <i class="fa-solid fa-arrow-right"></i>
+            </div>
+          </div>
+        </a>
+      }
     </div>
   </div>
 </section>

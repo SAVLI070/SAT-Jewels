@@ -199,6 +199,7 @@ namespace SAT1.Controllers
             if (item == null) return BadRequest(new { message = "Invalid catalog item payload." });
 
             var saved = await _catalogBal.AddCatalogItemAsync(item);
+            _catalogBal.InvalidateCache();
             return Ok(new { success = true, message = $"Catalog product item '{saved.Name}' published!", item = saved });
         }
 
@@ -219,6 +220,7 @@ namespace SAT1.Controllers
             try
             {
                 var createdProduct = await _adminBal.CreateProductWithVariantsAsync(dto);
+                _catalogBal.InvalidateCache();
                 return Ok(new
                 {
                     success = true,

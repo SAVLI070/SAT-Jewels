@@ -18,10 +18,12 @@
   <!-- Official Lottie Player Web Component SDK -->
   <script src="https://unpkg.com/@@lottiefiles/lottie-player@latest/dist/lottie-player.js"></script>
 
-  <!-- Favicon / Tab Icons (Golden SJ Emblem) -->
-  <link rel="icon" type="image/png" href="/assets/sat_emblem_clean.png" />
-  <link rel="shortcut icon" type="image/png" href="/assets/sat_emblem_clean.png" />
-  <link rel="apple-touch-icon" href="/assets/sat_emblem_clean.png" />
+  <!-- Favicon / Tab Icons (Square 1:1 Icons for Google Search & Browsers) -->
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="48x48" href="/assets/favicon-48x48.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192x192.png" />
+  <link rel="shortcut icon" href="/favicon.ico" />
+  <link rel="apple-touch-icon" sizes="192x192" href="/assets/favicon-192x192.png" />
 
   <!-- Stylesheet -->
   <link rel="stylesheet" href="~/css/style.css" asp-append-version="true" />
@@ -50,23 +52,7 @@
     };
   </script>
 
-  <!-- Meta Pixel Code -->
-  <script>
-    !function(f,b,e,v,n,t,s)
-    {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-    n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-    if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-    n.queue=[];t=b.createElement(e);t.async=!0;
-    t.src=v;s=b.getElementsByTagName(e)[0];
-    s.parentNode.insertBefore(t,s)}(window, document,'script',
-    'https://connect.facebook.net/en_US/fbevents.js');
-    fbq('init', '893578380049108');
-    fbq('track', 'PageView');
-  </script>
-  <noscript><img height="1" width="1" style="display:none"
-  src="https://www.facebook.com/tr?id=893578380049108&ev=PageView&noscript=1"
-  /></noscript>
-  <!-- End Meta Pixel Code -->
+  <partial name="_MetaPixel" />
 </head>
 
 <body>
@@ -74,7 +60,7 @@
   <partial name="_DiamondLoader" />
 
   <!-- Global SAT Bespoke Payment Success Lottie Modal -->
-  <div id="satPaymentSuccessModal" class="sat-lottie-overlay">
+  <div id="satPaymentSuccessModal" class="sat-lottie-overlay" data-nosnippet aria-hidden="true">
     <div class="sat-lottie-modal" style="max-width: 460px; text-align: center; padding: 36px 30px;">
       <lottie-player 
         id="paymentSuccessLottiePlayer"
@@ -107,7 +93,7 @@
   <partial name="_MegaMenu" />
 
   <!-- Global Floating SAT Jewel WhatsApp Chat Widget (Matching Reference Screenshot) -->
-  <div class="sat-floating-whatsapp-wrap" id="satWhatsappWidget">
+  <div class="sat-floating-whatsapp-wrap" id="satWhatsappWidget" data-nosnippet>
     <div class="sat-wa-badge-popup">
       <span>We Are Here! 👋</span>
       <button type="button" class="sat-wa-close-btn" onclick="dismissWaWidget(event)">&times;</button>

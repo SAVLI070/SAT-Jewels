@@ -10,6 +10,7 @@
     var selectedShape = ViewBag.SelectedShape as string ?? "All";
     var selectedSort = ViewBag.SelectedSort as string ?? "bestselling";
     var publicCategories = await CatalogBal.GetPublicCategoriesAsync();
+    string catDefaultFallback = SAT1.Models.Category.GetDefaultImageUrl((long)Convert.ToInt64(categoryId), categoryName, "");
 }
 @functions {
     string GetSortDisplayName(string key) {
@@ -25,8 +26,8 @@
             _ => "Best selling"
         };
     }
-    string OptimizeImg(string? url, int width = 800) {
-        if (string.IsNullOrWhiteSpace(url)) return "/assets/ring_1.jpg";
+    string OptimizeImg(string? url, int width = 800, string? catFallback = null) {
+        if (string.IsNullOrWhiteSpace(url) || url.Contains("ktznlodb")) return catFallback ?? "/assets/ring_1.jpg";
         if (url.Contains("res.cloudinary.com") && !url.Contains("f_auto")) {
             return url.Replace("/upload/", $"/upload/f_auto/q_auto/w_{width}/");
         }
@@ -120,9 +121,11 @@
   }
   </script>
 
-  <link rel="icon" type="image/png" href="/assets/sat_emblem_clean.png" />
-  <link rel="shortcut icon" type="image/png" href="/assets/sat_emblem_clean.png" />
-  <link rel="apple-touch-icon" href="/assets/sat_emblem_clean.png" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="48x48" href="/assets/favicon-48x48.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192x192.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="/assets/favicon-192x192.png" />
+  <partial name="_MetaPixel" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -1490,17 +1493,17 @@
         foreach (var item in Model)
         {
           var originalPriceUSD = (int)(item.PriceUSD * 1.15m);
-          var rawImg = string.IsNullOrEmpty(item.ImageUrl) ? "/assets/ring_1.jpg" : item.ImageUrl;
-          var imgSrc = OptimizeImg(rawImg, 550);
+          var rawImg = string.IsNullOrEmpty(item.ImageUrl) ? catDefaultFallback : item.ImageUrl;
+          var imgSrc = OptimizeImg(rawImg, 550, catDefaultFallback);
           var galList = !string.IsNullOrWhiteSpace(item.GalleryImages) 
-            ? item.GalleryImages.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(s => OptimizeImg(s.Trim(), 550)).Distinct().Take(6).ToList() 
+            ? item.GalleryImages.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(s => OptimizeImg(s.Trim(), 550, catDefaultFallback)).Distinct().Take(6).ToList() 
             : new List<string> { imgSrc };
           if (!galList.Contains(imgSrc))
           {
             galList.Insert(0, imgSrc);
           }
 
-          <div class="ivevar-product-card sat-scrub-card" data-count="@galList.Count" data-fallback="@imgSrc">
+          <div class="ivevar-product-card sat-scrub-card" data-count="@galList.Count" data-fallback="@imgSrc" data-cat-fallback="@catDefaultFallback">
             <div class="product-img-wrap sat-carousel-wrap">
               <a href="/Product/Details/@item.Id" class="sat-carousel-track">
                 @{ var sIdx = 0; }
@@ -1836,12 +1839,26 @@
       img.onerror = null;
       const slide = img.closest('.sat-carousel-slide');
       const card = img.closest('.sat-scrub-card');
+      const track = card ? card.querySelector('.sat-carousel-track') : null;
+      const catFallback = (card && card.getAttribute('data-cat-fallback')) || '/assets/ring_1.jpg';
       if (slide && card) {
         const allSlides = card.querySelectorAll('.sat-carousel-slide');
         if (allSlides.length > 1) {
           slide.remove();
           const remaining = card.querySelectorAll('.sat-carousel-slide');
           card.setAttribute('data-count', remaining.length);
+          if (track) track.style.transform = 'translateX(0%)';
+          const nextImg = remaining[0]?.querySelector('img');
+          if (nextImg) {
+            const ds = nextImg.getAttribute('data-src');
+            if (ds) {
+              nextImg.dataset.srcLoaded = '1';
+              nextImg.src = ds;
+              nextImg.removeAttribute('data-src');
+            } else {
+              nextImg.classList.add('loaded');
+            }
+          }
           const dotsWrap = card.querySelector('.sat-scrub-dots');
           if (dotsWrap) {
             dotsWrap.innerHTML = '';
@@ -1856,8 +1873,32 @@
           return;
         }
       }
-      img.src = fallbackSrc || '/assets/ring_1.jpg';
+      const nextFallback = (fallbackSrc && fallbackSrc !== img.src && !fallbackSrc.includes('ktznlodb')) ? fallbackSrc : catFallback;
+      if (nextFallback !== catFallback) {
+        img.onerror = function() {
+          img.onerror = null;
+          img.src = catFallback;
+          img.classList.add('loaded');
+          img.closest('.product-img-wrap')?.classList.add('img-loaded');
+        };
+      }
+      img.src = nextFallback || catFallback;
+      img.classList.add('loaded');
+      img.closest('.product-img-wrap')?.classList.add('img-loaded');
     };
+
+    // Ensure any already-cached slide 0 images immediately reveal on initial paint
+    document.querySelectorAll('.sat-carousel-slide:first-child img').forEach(img => {
+      if (img.complete) {
+        if (img.naturalWidth > 0) {
+          img.classList.add('loaded');
+          img.closest('.product-img-wrap')?.classList.add('img-loaded');
+        } else if (typeof window.handleCarouselImgError === 'function') {
+          const card = img.closest('.sat-scrub-card');
+          window.handleCarouselImgError(img, card?.getAttribute('data-cat-fallback') || '/assets/ring_1.jpg');
+        }
+      }
+    });
 
     // Desktop Slow & Calm Right-Sliding Photo by Photo Animation on Hover
     document.querySelectorAll('.sat-scrub-card').forEach(card => {

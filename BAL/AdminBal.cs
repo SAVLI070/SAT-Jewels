@@ -290,14 +290,26 @@ namespace SAT1.BAL
                 product.Price = dto.PriceUSD;
                 product.CategoryId = dto.CategoryId > 0 ? dto.CategoryId : 1;
                 product.DiamondShapeId = dto.DiamondShapeId > 0 ? dto.DiamondShapeId : 1;
+                if (newImgUrls.Count > 0)
+                {
+                    product.ImagePath = newImgUrls[0];
+                }
                 _context.Products.Update(product);
                 await _context.SaveChangesAsync();
 
-                // Clean up any replaced old images from Cloudinary storage
+                // Clean up only truly removed old images from Cloudinary (compare public_id so optimized transform URLs don't trigger deletion)
+                var newPublicIds = newImgUrls
+                    .Select(ExtractCloudinaryPublicId)
+                    .Where(pid => !string.IsNullOrWhiteSpace(pid))
+                    .Cast<string>()
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
                 var oldImgs = await _context.ProductImages.Where(i => i.ProductId == product.ProductId).ToListAsync();
                 foreach (var oldImg in oldImgs)
                 {
-                    if (!newImgUrls.Contains(oldImg.ImagePath))
+                    var oldPid = ExtractCloudinaryPublicId(oldImg.ImagePath);
+                    bool stillUsed = newImgUrls.Contains(oldImg.ImagePath) || (!string.IsNullOrWhiteSpace(oldPid) && newPublicIds.Contains(oldPid));
+                    if (!stillUsed)
                     {
                         await DeleteFromCloudinaryAsync(oldImg.ImagePath);
                     }
@@ -309,7 +321,9 @@ namespace SAT1.BAL
                     var oldCatImgs = existingCatItem.GalleryImages.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim());
                     foreach (var oldCatImg in oldCatImgs)
                     {
-                        if (!newImgUrls.Contains(oldCatImg))
+                        var oldPid = ExtractCloudinaryPublicId(oldCatImg);
+                        bool stillUsed = newImgUrls.Contains(oldCatImg) || (!string.IsNullOrWhiteSpace(oldPid) && newPublicIds.Contains(oldPid));
+                        if (!stillUsed)
                         {
                             await DeleteFromCloudinaryAsync(oldCatImg);
                         }
@@ -340,6 +354,7 @@ namespace SAT1.BAL
                     Price = dto.PriceUSD,
                     CategoryId = dto.CategoryId > 0 ? dto.CategoryId : 1,
                     DiamondShapeId = dto.DiamondShapeId > 0 ? dto.DiamondShapeId : 1,
+                    ImagePath = newImgUrls.Count > 0 ? newImgUrls[0] : "",
                     CreatedAt = DateTime.Now
                 };
 
@@ -504,7 +519,8 @@ namespace SAT1.BAL
 
                 metalOptionsStr = string.Join("|", movList);
                 caratOptionsStr = string.Join("|", stoneList);
-                itemSpec = $"Luxury Timepiece | 41 mm | Stainless Steel | Sapphire Glass | 50m Water Resistance | {dto.Title.Trim()}";
+                decimal watchMoiss = dto.MoissanitePriceUSD > 0 ? dto.MoissanitePriceUSD : Math.Round(dto.PriceUSD * 0.55m);
+                itemSpec = $"Luxury Timepiece | MoissPrice:{watchMoiss} | 41 mm | Stainless Steel | Sapphire Glass | 50m Water Resistance | {dto.Title.Trim()}";
             }
             else if (dto.CategoryId == 7)
             {
@@ -548,8 +564,10 @@ namespace SAT1.BAL
             if (catItem != null)
             {
                 catItem.Name = dto.Title.Trim();
+                catItem.Price = dto.PriceUSD;
                 catItem.PriceUSD = dto.PriceUSD;
                 catItem.MoissanitePrice = moissanitePrice;
+                catItem.DiamondShapeId = dto.DiamondShapeId > 0 ? dto.DiamondShapeId : 1;
                 catItem.Spec = itemSpec;
                 catItem.CategoryId = dto.CategoryId.ToString();
                 catItem.MetalOptions = metalOptionsStr;
@@ -569,6 +587,8 @@ namespace SAT1.BAL
                     Id = $"sat-prod-{product.ProductId}",
                     Name = dto.Title.Trim(),
                     CategoryId = dto.CategoryId.ToString(),
+                    DiamondShapeId = dto.DiamondShapeId > 0 ? dto.DiamondShapeId : 1,
+                    Price = dto.PriceUSD,
                     PriceUSD = dto.PriceUSD,
                     MoissanitePrice = moissanitePrice,
                     Spec = itemSpec,
@@ -582,6 +602,7 @@ namespace SAT1.BAL
                 await _context.SaveChangesAsync();
             }
 
+            CatalogBal.ResetAllCaches();
             return product;
         }
 
@@ -709,6 +730,7 @@ namespace SAT1.BAL
                     }
                 }
                 await _context.SaveChangesAsync();
+                CatalogBal.ResetAllCaches();
                 return true;
             }
             catch (Exception ex)
@@ -723,6 +745,7 @@ namespace SAT1.BAL
             rule.UpdatedAt = DateTime.Now;
             _context.DynamicPricingRules.Add(rule);
             await _context.SaveChangesAsync();
+            CatalogBal.ResetAllCaches();
             return true;
         }
 
@@ -1196,6 +1219,7 @@ namespace SAT1.BAL
             }
 
             await _context.SaveChangesAsync();
+            CatalogBal.ResetAllCaches();
             return true;
         }
     }

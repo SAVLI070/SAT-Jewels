@@ -203,7 +203,9 @@ namespace SAT1.Controllers
                     })
                     .ToListAsync();
                 data = metals;
-                _cache.Set(cacheKey, data, TimeSpan.FromMinutes(30));
+                _cache.Set(cacheKey, data, new MemoryCacheEntryOptions()
+                    .SetAbsoluteExpiration(TimeSpan.FromMinutes(30))
+                    .AddExpirationToken(BAL.CatalogBal.GetResetToken()));
             }
 
             return Ok(new { success = true, data });
@@ -231,7 +233,9 @@ namespace SAT1.Controllers
                     })
                     .ToListAsync();
                 data = carats;
-                _cache.Set(cacheKey, data, TimeSpan.FromMinutes(30));
+                _cache.Set(cacheKey, data, new MemoryCacheEntryOptions()
+                    .SetAbsoluteExpiration(TimeSpan.FromMinutes(30))
+                    .AddExpirationToken(BAL.CatalogBal.GetResetToken()));
             }
 
             return Ok(new { success = true, data });
@@ -259,14 +263,18 @@ namespace SAT1.Controllers
             if (!_cache.TryGetValue(metalsCacheKey, out List<Metal>? metals) || metals == null)
             {
                 metals = await _context.Metals.AsNoTracking().OrderBy(m => m.Id).ToListAsync();
-                _cache.Set(metalsCacheKey, metals, TimeSpan.FromMinutes(30));
+                _cache.Set(metalsCacheKey, metals, new MemoryCacheEntryOptions()
+                    .SetAbsoluteExpiration(TimeSpan.FromMinutes(30))
+                    .AddExpirationToken(BAL.CatalogBal.GetResetToken()));
             }
 
             const string caratsCacheKey = "Global_Carats_Entities";
             if (!_cache.TryGetValue(caratsCacheKey, out List<CaratOption>? carats) || carats == null)
             {
                 carats = await _context.CaratOptions.AsNoTracking().OrderBy(c => c.CaratWeight).ToListAsync();
-                _cache.Set(caratsCacheKey, carats, TimeSpan.FromMinutes(30));
+                _cache.Set(caratsCacheKey, carats, new MemoryCacheEntryOptions()
+                    .SetAbsoluteExpiration(TimeSpan.FromMinutes(30))
+                    .AddExpirationToken(BAL.CatalogBal.GetResetToken()));
             }
 
             var variants = await _context.ProductVariants
@@ -324,7 +332,9 @@ namespace SAT1.Controllers
                     })
                     .ToListAsync();
                 data = categories;
-                _cache.Set(cacheKey, data, TimeSpan.FromMinutes(30));
+                _cache.Set(cacheKey, data, new MemoryCacheEntryOptions()
+                    .SetAbsoluteExpiration(TimeSpan.FromMinutes(30))
+                    .AddExpirationToken(BAL.CatalogBal.GetResetToken()));
             }
 
             return Ok(new { success = true, data });
@@ -441,7 +451,17 @@ namespace SAT1.Controllers
                 })
                 .ToList();
 
-            return Ok(new { success = true, rules });
+            var inactiveRules = rawRules.Where(r => !r.IsActive).ToList();
+            var disabledMetals = inactiveRules
+                .Where(r => r.RuleType == "Metal")
+                .Select(r => new { r.Code, r.DisplayName })
+                .ToList();
+            var disabledCarats = inactiveRules
+                .Where(r => r.RuleType == "Carat")
+                .Select(r => new { r.Code, r.DisplayName })
+                .ToList();
+
+            return Ok(new { success = true, rules, disabledMetals, disabledCarats });
         }
 
         // =========================================================================

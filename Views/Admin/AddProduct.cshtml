@@ -1,5 +1,6 @@
 @{
-    ViewData["Title"] = "Publish New Collection Item";
+    var isEditModeReq = !string.IsNullOrEmpty(Context.Request.Query["editId"]) || !string.IsNullOrEmpty(Context.Request.Query["productId"]);
+    ViewData["Title"] = isEditModeReq ? "Edit Catalog Item" : "Publish New Collection Item";
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
 }
 
@@ -480,7 +481,7 @@
   <!-- Left Column: Admin Form Wizard -->
   <div class="add-prod-panel">
     <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:20px;">
-      <h2 style="font-family:var(--font-serif); margin:0; font-size:22px; color:#0f172a;">Publish New Fine Jewelry Item</h2>
+      <h2 id="wizardPageTitle" style="font-family:var(--font-serif); margin:0; font-size:22px; color:#0f172a;">Publish New Fine Jewelry Item</h2>
       <span style="font-size:12px; color:#b45309; font-weight:700;"><i class="fa-solid fa-database"></i> Live Neon DB Sync</span>
     </div>
 
@@ -584,7 +585,7 @@
                 </button>
               </div>
               <div style="position:relative;">
-                <input type="number" id="adminMoissanitePrice" class="form-input" placeholder="1492" min="0" step="any" oninput="updateLivePreview()" style="width:100%; box-sizing:border-box; padding:11px 12px; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; color:#0f172a; font-size:14px; font-weight:700;" />
+                <input type="number" id="adminMoissanitePrice" class="form-input" placeholder="1492" min="0" step="any" oninput="this.dataset.manualEdit='true'; updateLivePreview()" style="width:100%; box-sizing:border-box; padding:11px 12px; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; color:#0f172a; font-size:14px; font-weight:700;" />
               </div>
             </div>
           </div>
@@ -636,6 +637,8 @@
             <option value="https://res.cloudinary.com/ihcs8m6o/image/upload/v1788366770/sat_jewels/categories/cat_4_earrings.png">Earrings Studio Showcase</option>
             <option value="https://res.cloudinary.com/ihcs8m6o/image/upload/v1788366770/sat_jewels/categories/cat_5_bracelets.png">Bracelets Studio Showcase</option>
             <option value="https://res.cloudinary.com/ihcs8m6o/image/upload/v1788366770/sat_jewels/categories/cat_6_necklaces.png">Necklaces Studio Showcase</option>
+            <option value="https://res.cloudinary.com/ihcs8m6o/image/upload/v1790922325/sat_jewels/categories/cat_9_luxury_watch.jpg">Luxury Watch Studio Showcase</option>
+            <option value="/assets/categories/cat_diamonds.webp">Certified Loose Diamond Showcase</option>
           </select>
         </div>
 
@@ -788,7 +791,7 @@
       </div>
 
       <!-- Preview Stone Selector Toggle -->
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; background:#f1f5f9; padding:3px; border-radius:8px; margin-bottom:10px;">
+      <div id="previewStoneToggleWrap" style="display:grid; grid-template-columns:1fr 1fr; gap:6px; background:#f1f5f9; padding:3px; border-radius:8px; margin-bottom:10px;">
         <button type="button" id="prevBtnLab" onclick="setPreviewStone('LabGrown')" style="padding:6px; font-size:11px; font-weight:700; border:none; border-radius:6px; background:#0f172a; color:#fff; cursor:pointer;">💎 Lab Diamond</button>
         <button type="button" id="prevBtnMoiss" onclick="setPreviewStone('Moissanite')" style="padding:6px; font-size:11px; font-weight:700; border:none; border-radius:6px; background:transparent; color:#64748b; cursor:pointer;">✨ Moissanite</button>
       </div>
@@ -896,9 +899,11 @@
     const catId = parseInt(document.getElementById('adminCategoryId').value) || 1;
     const isDirectCat = (catId === 7 || catId === 9);
 
-    if (isDirectCat && step === 3) {
+    if (isDirectCat && (step === 3 || step === 4)) {
       buildMatrixGrid();
       step = 4;
+    } else if (step === 4) {
+      buildMatrixGrid();
     }
 
     if (step > 3 && !isDirectCat) {
@@ -979,6 +984,16 @@
       if (step4DirectPublishHeader) step4DirectPublishHeader.style.display = 'none';
     }
 
+    const previewStoneWrap = document.getElementById('previewStoneToggleWrap');
+    if (previewStoneWrap) {
+      previewStoneWrap.style.display = numericId === 7 ? 'none' : 'grid';
+      if (numericId === 7 && previewStoneType !== 'LabGrown') {
+        previewStoneType = 'LabGrown';
+        setPreviewStone('LabGrown');
+        return;
+      }
+    }
+
     updateLivePreview();
   }
 
@@ -993,7 +1008,7 @@
     }
     document.getElementById('prevCategory').textContent = `${id}. ${name}`;
     adaptStep3ForCategory(id);
-    if (currentUploadedUrls.length === 0) {
+    if (currentUploadedUrls.length === 0 && !editingProductId) {
       const defaultCatImg = categoryDefaultImageMap[id] || DEFAULT_PRODUCT_IMAGE;
       setPreviewImgSrc(defaultCatImg);
     }
@@ -1131,17 +1146,24 @@
 
   const DEFAULT_PRODUCT_IMAGE = 'https://res.cloudinary.com/ihcs8m6o/image/upload/v1788366770/sat_jewels/categories/cat_1_engagement_rings.png';
 
+  function getCategoryDefaultImg() {
+    const catId = parseInt(document.getElementById('adminCategoryId')?.value) || 1;
+    return categoryDefaultImageMap[catId] || DEFAULT_PRODUCT_IMAGE;
+  }
+
   function setPreviewImgSrc(src) {
     const prev = document.getElementById('prevImg');
     const overlay = document.getElementById('prevImgLoadingOverlay');
     if (!prev) return;
-    const targetSrc = (src && src.trim()) ? src.trim() : DEFAULT_PRODUCT_IMAGE;
+    const catDefault = getCategoryDefaultImg();
+    const raw = (src && src.trim()) ? src.trim() : '';
+    const targetSrc = (!raw || raw.includes('ktznlodb')) ? catDefault : raw;
     if (overlay) overlay.style.display = 'flex';
     prev.onload = () => { if (overlay) overlay.style.display = 'none'; };
     prev.onerror = () => {
       if (overlay) overlay.style.display = 'none';
       prev.onerror = null;
-      prev.src = DEFAULT_PRODUCT_IMAGE;
+      prev.src = catDefault;
     };
     prev.src = targetSrc;
     if (prev.complete && prev.naturalWidth > 0) {
@@ -1157,6 +1179,21 @@
     }
   }
 
+  function handleStudioThumbError(imgEl) {
+    const ov = imgEl.previousElementSibling;
+    if (ov) ov.style.display = 'none';
+    imgEl.onerror = null;
+    imgEl.src = getCategoryDefaultImg();
+    const wrap = imgEl.parentElement;
+    if (wrap && !wrap.querySelector('.legacy-url-badge')) {
+      const badge = document.createElement('span');
+      badge.className = 'legacy-url-badge';
+      badge.textContent = 'Expired URL';
+      badge.style.cssText = 'position:absolute; top:2px; left:2px; background:rgba(217,119,6,0.92); color:#fff; font-size:8.5px; font-weight:700; padding:1px 4px; border-radius:4px; z-index:3;';
+      wrap.appendChild(badge);
+    }
+  }
+
   function renderUploadPreviewGrid() {
     const previewGrid = document.getElementById('uploadPreviewGrid');
     if (!previewGrid) return;
@@ -1164,22 +1201,28 @@
       previewGrid.innerHTML = '<div style="grid-column:1/-1; font-size:12px; color:#64748b; font-style:italic;">No photos uploaded yet. Upload high-res photos above.</div>';
       return;
     }
-    previewGrid.innerHTML = currentUploadedUrls.map((u, i) => `
+    const catFallback = getCategoryDefaultImg();
+    previewGrid.innerHTML = currentUploadedUrls.map((u, i) => {
+      const isDeadLegacy = u && u.includes('ktznlodb');
+      const displaySrc = isDeadLegacy ? catFallback : u;
+      return `
       <div style="position:relative; height:85px; border-radius:8px; overflow:hidden; border:${i === 0 ? '2px solid #b45309' : '1px solid #cbd5e1'}; background:#f8fafc; cursor:pointer;" onclick="setCoverImage(${i})">
         <div class="thumb-loading-overlay" style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:#f8fafc; color:#b45309; font-size:10px; font-weight:700; z-index:2; gap:4px; text-align:center; padding:4px;">
           <i class="fa-solid fa-spinner fa-spin" style="font-size:14px;"></i>
           <span>Image is loading...</span>
         </div>
-        <img src="${u}" style="width:100%; height:100%; object-fit:cover; position:relative; z-index:1;" alt="Photo ${i+1}"
+        <img src="${displaySrc}" style="width:100%; height:100%; object-fit:cover; position:relative; z-index:1;" alt="Photo ${i+1}"
              onload="const ov=this.previousElementSibling; if(ov) ov.style.display='none';"
-             onerror="const ov=this.previousElementSibling; if(ov) ov.style.display='none';" />
+             onerror="handleStudioThumbError(this)" />
+        ${isDeadLegacy ? '<span class="legacy-url-badge" style="position:absolute; top:2px; left:2px; background:rgba(217,119,6,0.92); color:#fff; font-size:8.5px; font-weight:700; padding:1px 4px; border-radius:4px; z-index:3;">Expired URL</span>' : ''}
         ${i === 0 ? '<span style="position:absolute; bottom:2px; left:2px; background:rgba(180,83,9,0.9); color:#fff; font-size:9px; font-weight:700; padding:1px 5px; border-radius:4px; z-index:3;">Cover</span>' : ''}
         <button type="button" onclick="event.stopPropagation(); removeUploadedImage(${i})" title="Remove photo"
           style="position:absolute; top:4px; right:4px; width:22px; height:22px; border-radius:50%; background:rgba(220,38,38,0.9); color:#ffffff; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:11px; z-index:3; transition:transform 0.2s;">
           <i class="fa-solid fa-times"></i>
         </button>
       </div>
-    `).join('');
+    `;
+    }).join('');
   }
 
   function setCoverImage(index) {
@@ -1579,6 +1622,8 @@
     const editId = urlParams.get('editId') || urlParams.get('productId');
     if (editId) {
       editingProductId = editId;
+      const titleEl = document.getElementById('wizardPageTitle');
+      if (titleEl) titleEl.textContent = 'Edit Catalog Item';
       loadProductForEditing(editId);
     } else {
       const initialCatId = parseInt(document.getElementById('adminCategoryId')?.value) || 1;
@@ -1595,7 +1640,10 @@
       // Step 1: Basic Info
       document.getElementById('adminTitle').value = item.name || item.title || '';
       document.getElementById('adminPrice').value = item.priceUSD || item.price || 0;
-      document.getElementById('adminMoissanitePrice').value = item.moissanitePriceUSD || item.moissanitePrice || Math.round((item.priceUSD || item.price || 0) * 0.55);
+      const moissVal = item.moissanitePriceUSD || item.moissanitePrice || Math.round((item.priceUSD || item.price || 0) * 0.55);
+      const moissEl = document.getElementById('adminMoissanitePrice');
+      moissEl.value = moissVal;
+      if (item.moissanitePriceUSD || item.moissanitePrice) moissEl.dataset.manualEdit = 'true';
       
       if (item.categoryId) {
         const catStr = String(item.categoryId).trim().toLowerCase();

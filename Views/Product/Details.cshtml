@@ -6,8 +6,10 @@
     var categoryName = ViewBag.CategoryName as string ?? "Engagement Rings";
     var photoReviews = ViewBag.PhotoReviews as List<SAT1.BAL.CustomerPhotoReviewDto> ?? new List<SAT1.BAL.CustomerPhotoReviewDto>();
 
+    var catDefaultFallback = SAT1.Models.Category.GetDefaultImageUrl(long.TryParse(Model.CategoryId, out var cidFallback) ? cidFallback : 1, categoryName ?? "", "");
+
     string FixImg(string? path) {
-        if (string.IsNullOrWhiteSpace(path)) return "/assets/hero_slider_1_solitaire.jpg";
+        if (string.IsNullOrWhiteSpace(path) || path.Contains("ktznlodb")) return catDefaultFallback;
         if (path.StartsWith("http://") || path.StartsWith("https://")) return path;
         if (path.StartsWith("~/")) return path.Substring(1);
         if (!path.StartsWith("/")) return "/" + path;
@@ -269,9 +271,11 @@
   }
   </script>
 
-  <link rel="icon" type="image/png" href="/assets/sat_emblem_clean.png" />
-  <link rel="shortcut icon" type="image/png" href="/assets/sat_emblem_clean.png" />
-  <link rel="apple-touch-icon" href="/assets/sat_emblem_clean.png" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="48x48" href="/assets/favicon-48x48.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192x192.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="/assets/favicon-192x192.png" />
+  <partial name="_MetaPixel" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -1574,7 +1578,7 @@
       <!-- 1. LEFT TALL STICKY COLUMN: Hero Primary Image (Stuck throughout scroll, scrolls only at the end) -->
       <div class="pd-hero-sticky-col">
         <div class="pd-hero-img-card sat-skeleton-shimmer">
-          <img id="heroMainImg" src="@mainImage" alt="@Model.Name" onload="this.parentElement.classList.remove('sat-skeleton-shimmer');" onerror="this.onerror=null;this.src='/assets/ring_1.jpg';this.parentElement.classList.remove('sat-skeleton-shimmer');" />
+          <img id="heroMainImg" src="@mainImage" alt="@Model.Name" onload="this.parentElement.classList.remove('sat-skeleton-shimmer');" onerror="if(this.src!=='@catDefaultFallback'&&!this.src.endsWith('@catDefaultFallback')){this.src='@catDefaultFallback';}else{this.onerror=null;}this.parentElement.classList.remove('sat-skeleton-shimmer');" />
           @if (!isLooseDiamond && !isWatch)
           {
             <span class="hero-badge-tag" id="heroBadgeTag">💎 Lab Grown Diamond</span>
@@ -1588,7 +1592,7 @@
         {
           var img = galleryList[i];
           <div class="pd-gallery-card sat-skeleton-shimmer @(i == 0 ? "active" : "")" data-index="@i" onclick="switchHeroImage('@img', @i)">
-            <img src="@img" alt="Angle @(i+1)" onload="this.parentElement.classList.remove('sat-skeleton-shimmer');" onerror="this.onerror=null;this.closest('.pd-gallery-card').style.display='none';" />
+            <img src="@img" alt="Angle @(i+1)" onload="this.parentElement.classList.remove('sat-skeleton-shimmer');" onerror="this.onerror=null;this.closest('.pd-gallery-card').style.display='none';if(window.markBrokenGalleryImg)window.markBrokenGalleryImg(@i);" />
           </div>
         }
       </div>
@@ -2501,7 +2505,7 @@
   <!-- FLOATING BOTTOM-RIGHT STICKY ORDER CARD -->
   <div class="sat-floating-order-card" id="floatingOrderCard">
     <div class="floating-card-left">
-      <img src="@mainImage" class="floating-thumb-img" id="floatingThumb" alt="Product thumbnail" />
+      <img src="@mainImage" class="floating-thumb-img" id="floatingThumb" alt="Product thumbnail" onerror="if(this.src!=='@catDefaultFallback'&&!this.src.endsWith('@catDefaultFallback')){this.src='@catDefaultFallback';}else{this.onerror=null;}" />
       <div class="floating-info-text">
         <p class="floating-title">@Model.Name</p>
         <p class="floating-variant-sub" id="floatingSpecsSub">14K Yellow Gold • 1.50 CT • Lab Diamond</p>
@@ -2545,30 +2549,120 @@
       'US 12.0 (21.4mm)': 100
     };
 
+    const hasCustomVariants = @(Model.Variants != null && Model.Variants.Any() ? "true" : "false");
     // Fetch real-time Admin Pricing Rules from DB (Metals, Carats, Ring Sizes) and sync with UI
     fetch('/api/ProductApi/pricing-rules')
       .then(res => res.json())
       .then(data => {
         if (data && data.rules && data.rules.length > 0) {
+          const activeMetalRules = data.rules.filter(r => r.ruleType === 'Metal');
+          const activeCaratRules = data.rules.filter(r => r.ruleType === 'Carat');
           const ringSizeRules = [];
-          data.rules.forEach(r => {
-            if (r.ruleType === 'Metal') {
+
+          // Hide Metals or Carats globally disabled in /Admin/Pricing across ALL jewelry items (even with per-product variants)
+          const disabledMetals = data.disabledMetals || [];
+          const disabledCarats = data.disabledCarats || [];
+          if (!isWatch && !isLooseDiamond) {
+            if (disabledMetals.length > 0) {
+              document.querySelectorAll('.metal-swatch-btn').forEach(btn => {
+                const txt = btn.textContent.toLowerCase();
+                const isDisabled = disabledMetals.some(r => {
+                  const dn = (r.displayName || '').toLowerCase();
+                  const cd = (r.code || '').toLowerCase();
+                  return (dn && txt.includes(dn)) ||
+                    (txt.includes('10k') && cd.includes('10k')) ||
+                    (txt.includes('14k') && cd.includes('14k')) ||
+                    (txt.includes('18k') && cd.includes('18k')) ||
+                    (txt.includes('platinum') && cd.includes('platinum')) ||
+                    (txt.includes('silver') && cd.includes('silver'));
+                });
+                if (isDisabled) btn.style.display = 'none';
+              });
+            }
+            if (disabledCarats.length > 0) {
+              document.querySelectorAll('.carat-btn').forEach(btn => {
+                const cNum = (btn.textContent.match(/\d+(\.\d+)?/) || [''])[0];
+                if (!cNum) return;
+                const isDisabled = disabledCarats.some(r => {
+                  const rNum = ((r.displayName || r.code || '').match(/\d+(\.\d+)?/) || [''])[0];
+                  return rNum && Math.abs(parseFloat(cNum) - parseFloat(rNum)) < 0.05;
+                });
+                if (isDisabled) btn.style.display = 'none';
+              });
+            }
+            const activeMetalBtn = document.querySelector('.metal-swatch-btn.active');
+            if (activeMetalBtn && activeMetalBtn.style.display === 'none') {
+              const firstVisible = Array.from(document.querySelectorAll('.metal-swatch-btn')).find(b => b.style.display !== 'none');
+              if (firstVisible) firstVisible.click();
+            }
+            const activeCaratBtn = document.querySelector('.carat-btn.active');
+            if (activeCaratBtn && activeCaratBtn.style.display === 'none') {
+              const firstVisible = Array.from(document.querySelectorAll('.carat-btn')).find(b => b.style.display !== 'none');
+              if (firstVisible) firstVisible.click();
+            }
+          }
+
+          if (!hasCustomVariants && !isWatch && !isLooseDiamond) {
+            if (activeMetalRules.length > 0) {
               for (let k in metalAdjustments) {
-                if (k.toLowerCase().trim() === (r.displayName || '').toLowerCase().trim()) {
-                  metalAdjustments[k] = r.priceOffsetUSD;
-                } else if ((r.code || '').toLowerCase() === k.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '')) {
-                  metalAdjustments[k] = r.priceOffsetUSD;
-                }
+                const matched = activeMetalRules.find(r =>
+                  k.toLowerCase().trim() === (r.displayName || '').toLowerCase().trim() ||
+                  (r.code || '').toLowerCase() === k.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '') ||
+                  (k.toLowerCase().includes('10k') && (r.code || '').includes('10k')) ||
+                  (k.toLowerCase().includes('14k') && (r.code || '').includes('14k')) ||
+                  (k.toLowerCase().includes('18k') && (r.code || '').includes('18k')) ||
+                  (k.toLowerCase().includes('platinum') && (r.code || '').includes('platinum')) ||
+                  (k.toLowerCase().includes('silver') && (r.code || '').includes('silver'))
+                );
+                if (matched) metalAdjustments[k] = matched.priceOffsetUSD;
               }
-            } else if (r.ruleType === 'Carat') {
+              document.querySelectorAll('.metal-swatch-btn').forEach(btn => {
+                const txt = btn.textContent.toLowerCase();
+                const isEnabled = activeMetalRules.some(r =>
+                  txt.includes((r.displayName || '').toLowerCase()) ||
+                  (txt.includes('10k') && (r.code || '').includes('10k')) ||
+                  (txt.includes('14k') && (r.code || '').includes('14k')) ||
+                  (txt.includes('18k') && (r.code || '').includes('18k')) ||
+                  (txt.includes('platinum') && (r.code || '').includes('platinum')) ||
+                  (txt.includes('silver') && (r.code || '').includes('silver'))
+                );
+                btn.style.display = isEnabled ? '' : 'none';
+              });
+              const activeMetalBtn = document.querySelector('.metal-swatch-btn.active');
+              if (activeMetalBtn && activeMetalBtn.style.display === 'none') {
+                const firstVisible = Array.from(document.querySelectorAll('.metal-swatch-btn')).find(b => b.style.display !== 'none');
+                if (firstVisible) firstVisible.click();
+              }
+            }
+
+            if (activeCaratRules.length > 0) {
               for (let k in caratAdjustments) {
                 const kNum = (k.match(/\d+(\.\d+)?/) || [''])[0];
-                const rNum = ((r.displayName || r.code || '').match(/\d+(\.\d+)?/) || [''])[0];
-                if (kNum && rNum && Math.abs(parseFloat(kNum) - parseFloat(rNum)) < 0.05) {
-                  caratAdjustments[k] = r.priceOffsetUSD;
-                }
+                const matched = activeCaratRules.find(r => {
+                  const rNum = ((r.displayName || r.code || '').match(/\d+(\.\d+)?/) || [''])[0];
+                  return kNum && rNum && Math.abs(parseFloat(kNum) - parseFloat(rNum)) < 0.05;
+                });
+                if (matched) caratAdjustments[k] = matched.priceOffsetUSD;
               }
-            } else if (r.ruleType === 'RingSize') {
+              document.querySelectorAll('.carat-btn').forEach(btn => {
+                const cNum = (btn.textContent.match(/\d+(\.\d+)?/) || [''])[0];
+                if (!cNum) return;
+                const isEnabled = activeCaratRules.some(r => {
+                  const rNum = ((r.displayName || r.code || '').match(/\d+(\.\d+)?/) || [''])[0];
+                  return rNum && Math.abs(parseFloat(cNum) - parseFloat(rNum)) < 0.05;
+                });
+                btn.style.display = isEnabled ? '' : 'none';
+              });
+              const activeCaratBtn = document.querySelector('.carat-btn.active');
+              if (activeCaratBtn && activeCaratBtn.style.display === 'none') {
+                const firstVisible = Array.from(document.querySelectorAll('.carat-btn')).find(b => b.style.display !== 'none');
+                if (firstVisible) firstVisible.click();
+              }
+            }
+          }
+
+          data.rules.forEach(r => {
+            if (r.ruleType === 'RingSize') {
               ringSizeAdjustments[r.displayName] = r.priceOffsetUSD;
               ringSizeRules.push(r);
             }
@@ -2748,7 +2842,7 @@
       const ringSizeAdj = (isLooseDiamond || isWatch) ? 0 : (ringSizeAdjustments[selectedRingSize] || 0);
 
       const activeBasePrice = isWatch ? basePriceUSD : ((currentStoneType === 'Moissanite') ? moissaniteBasePriceUSD : basePriceUSD);
-      let finalPrice = isLooseDiamond ? Math.round(basePriceUSD) : Math.max(100, Math.round(activeBasePrice + metalAdj + caratAdj + ringSizeAdj));
+      let finalPrice = isLooseDiamond ? Math.round(basePriceUSD) : Math.max(1, Math.round(activeBasePrice + metalAdj + caratAdj + ringSizeAdj));
 
       if (isWatch) {
         const mov = (selectedWatchMovement || 'Japan').toLowerCase().includes('swiss') ? 'swiss' : 'japan';
@@ -2758,9 +2852,18 @@
         else if (cov.includes('half')) cov = 'half ice';
         else cov = 'just bezel';
 
-        finalPrice = (watchPricingMatrix[mov] && watchPricingMatrix[mov][st] && watchPricingMatrix[mov][st][cov]) 
-          ? watchPricingMatrix[mov][st][cov] 
-          : 400;
+        if (basePriceUSD > 0 && basePriceUSD !== 400) {
+          const covDelta = cov === 'full ice out' ? 350 : (cov === 'half ice' ? 170 : 0);
+          const movDelta = mov === 'swiss' ? 350 : 0;
+          const watchBase = st === 'lab grown diamond'
+            ? basePriceUSD
+            : (moissaniteBasePriceUSD > 0 ? moissaniteBasePriceUSD : basePriceUSD);
+          finalPrice = Math.max(1, Math.round(watchBase + covDelta + movDelta));
+        } else {
+          finalPrice = (watchPricingMatrix[mov] && watchPricingMatrix[mov][st] && watchPricingMatrix[mov][st][cov])
+            ? watchPricingMatrix[mov][st][cov]
+            : (basePriceUSD > 0 ? basePriceUSD : 400);
+        }
       }
 
       const chkCert = document.getElementById('chkPhysicalGiaCert');
@@ -2823,6 +2926,9 @@
     }
 
     const pdGalleryImages = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(galleryList));
+    const pdCatFallback = '@catDefaultFallback';
+    const brokenGalleryIndices = new Set();
+    window.markBrokenGalleryImg = (idx) => { brokenGalleryIndices.add(idx); };
     let activeGalleryIdx = 0;
     let autoGalleryTimer = null;
     let isUserInteractingWithGallery = false;
@@ -2835,16 +2941,34 @@
         if (found >= 0) activeGalleryIdx = found;
       }
 
+      const resolvedSrc = (brokenGalleryIndices.has(activeGalleryIdx) || !src) ? pdCatFallback : src;
       const hero = document.getElementById('heroMainImg');
       if (hero) {
+        hero.onerror = function() {
+          if (this.src !== pdCatFallback && !this.src.endsWith(pdCatFallback)) {
+            this.src = pdCatFallback;
+          } else {
+            this.onerror = null;
+          }
+          this.parentElement?.classList.remove('sat-skeleton-shimmer');
+        };
         hero.style.opacity = '0.5';
         setTimeout(() => {
-          hero.src = src;
+          hero.src = resolvedSrc;
           hero.style.opacity = '1';
         }, 120);
       }
       const thumb = document.getElementById('floatingThumb');
-      if (thumb) thumb.src = src;
+      if (thumb) {
+        thumb.onerror = function() {
+          if (this.src !== pdCatFallback && !this.src.endsWith(pdCatFallback)) {
+            this.src = pdCatFallback;
+          } else {
+            this.onerror = null;
+          }
+        };
+        thumb.src = resolvedSrc;
+      }
 
       // Update thumbnail active styles & auto-scroll thumbnail container horizontally on mobile (without jumping page vertical scroll)
       const galleryContainer = document.getElementById('detailGalleryCol');
@@ -2904,8 +3028,12 @@
 
       autoGalleryTimer = setInterval(() => {
         if (window.innerWidth <= 991 && !isUserInteractingWithGallery) {
-          activeGalleryIdx = (activeGalleryIdx + 1) % pdGalleryImages.length;
-          switchHeroImage(pdGalleryImages[activeGalleryIdx], activeGalleryIdx);
+          const validIndices = pdGalleryImages.map((_, i) => i).filter(i => !brokenGalleryIndices.has(i));
+          if (validIndices.length <= 1) return;
+          const pos = validIndices.indexOf(activeGalleryIdx);
+          const nextIdx = validIndices[(pos + 1) % validIndices.length];
+          activeGalleryIdx = nextIdx;
+          switchHeroImage(pdGalleryImages[nextIdx], nextIdx);
         }
       }, 3500);
     }

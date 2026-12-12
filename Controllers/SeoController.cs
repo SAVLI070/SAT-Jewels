@@ -87,8 +87,8 @@ namespace SAT1.Controllers
                 }
             }
 
-            // 3. Static Pages & Craft Process (Priority 0.6)
-            var staticPages = new[] { "/Home/CustomRings", "/Home/Index#collections", "/Home/Index#craft-video-section", "/Home/Index#why" };
+            // 3. Static Pages & Bespoke Studio (Priority 0.6)
+            var staticPages = new[] { "/Home/CustomRings", "/Home/About", "/Home/Faq" };
             foreach (var sp in staticPages)
             {
                 urlElements.Add(new XElement(ns + "url",

@@ -32,7 +32,9 @@ namespace SAT1.Controllers
             }
 
             ViewBag.CategoryCountsByNumericId = dbCounts;
-            ViewData["Title"] = "Fine Jewelry & AI Diamond Intelligence — SAT Jewel";
+            ViewData["Title"] = "SAT Jewel | Certified Lab-Grown Diamond Engagement Rings & Fine Jewelry";
+            ViewData["Description"] = "SAT Jewel — Official sanctuary for bespoke IGI & GIA certified lab-grown diamond engagement rings, solitaires, wedding bands, fine jewelry, and luxury watches at factory-direct pricing.";
+            ViewData["CanonicalUrl"] = "https://www.satjewel.com/";
             return View();
         }
 
@@ -61,6 +63,7 @@ namespace SAT1.Controllers
         public IActionResult About()
         {
             ViewData["Title"] = "About Us & Our Story — SAT Jewel";
+            ViewData["Description"] = "Discover SAT Jewel's heritage from Surat's diamond hub—over a decade of handcrafted lab-grown diamond jewelry, ethical sourcing, and 5,000+ verified client reviews.";
             return View();
         }
 
@@ -68,6 +71,7 @@ namespace SAT1.Controllers
         public IActionResult Faq()
         {
             ViewData["Title"] = "Frequently Asked Questions — SAT Jewel";
+            ViewData["Description"] = "Answers about SAT Jewel's IGI & GIA certified lab-grown diamonds, moissanite, sizing, custom ring design, and insured worldwide delivery.";
             return View();
         }
 
@@ -75,6 +79,7 @@ namespace SAT1.Controllers
         public IActionResult PaymentPolicy()
         {
             ViewData["Title"] = "Payment Policy — SAT Jewel";
+            ViewData["Description"] = "Secure international USD checkout options at SAT Jewel including PayPal, credit/debit cards, and escrow bank wire transfers.";
             return View();
         }
 
@@ -82,6 +87,7 @@ namespace SAT1.Controllers
         public IActionResult PrivacyPolicy()
         {
             ViewData["Title"] = "Privacy Policy — SAT Jewel";
+            ViewData["Description"] = "How SAT Jewel protects your personal account, order, and payment data with strict privacy safeguards.";
             return View();
         }
 
@@ -89,6 +95,7 @@ namespace SAT1.Controllers
         public IActionResult RefundPolicy()
         {
             ViewData["Title"] = "Refund & Return Policy — SAT Jewel";
+            ViewData["Description"] = "Read SAT Jewel's 30-day return, resize, and refund policy for fine jewelry and custom lab-grown diamond orders.";
             return View();
         }
 
@@ -96,6 +103,7 @@ namespace SAT1.Controllers
         public IActionResult ShippingPolicy()
         {
             ViewData["Title"] = "Worldwide Insured Shipping Policy — SAT Jewel";
+            ViewData["Description"] = "Complimentary, 100% insured express international shipping timelines and tracking details for every SAT Jewel order.";
             return View();
         }
 
@@ -103,6 +111,7 @@ namespace SAT1.Controllers
         public IActionResult TermsOfService()
         {
             ViewData["Title"] = "Terms of Service & Atelier Agreement — SAT Jewel";
+            ViewData["Description"] = "Terms of service, craftsmanship guarantees, and client atelier agreements for SAT Jewel purchases.";
             return View();
         }
 
