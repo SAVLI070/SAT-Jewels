@@ -56,7 +56,8 @@
   <!-- SweetAlert2 Luxury Modal Framework -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" />
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-  <script>
+  <script src="/js/geo-address.js" asp-append-version="true"></script>
+<script>
     window.alert = function(msg) {
       if (window.Swal) {
         let icon = 'info';
@@ -871,13 +872,13 @@
       <input type="hidden" id="addrInputId" name="AddressId" value="" />
       <div>
         <label class="block font-label-caps text-label-caps uppercase text-outline mb-1">Full Name</label>
-        <input type="text" id="addrInputName" name="FullName" required placeholder="Recipient full legal name" oninput="this.value = this.value.replace(/[^a-zA-Z\s\.\-']/g, '')" class="w-full px-3 py-2 rounded-lg bg-surface-container border border-outline-variant/30 text-on-surface font-body-sm focus:border-secondary outline-none" />
+        <input type="text" id="addrInputName" name="FullName" required placeholder="e.g. James Carter" oninput="this.value = this.value.replace(/[^a-zA-Z\s\.\-']/g, '')" class="w-full px-3 py-2 rounded-lg bg-surface-container border border-outline-variant/30 text-on-surface font-body-sm focus:border-secondary outline-none" />
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label class="block font-label-caps text-label-caps uppercase text-outline mb-1">Phone Number</label>
-          <input type="text" id="addrInputPhone" name="Phone" placeholder="+1 (555) 000-0000" oninput="this.value = this.value.replace(/[^0-9\+\-\s\(\)]/g, '')" class="w-full px-3 py-2 rounded-lg bg-surface-container border border-outline-variant/30 text-on-surface font-body-sm focus:border-secondary outline-none" />
+          <input type="text" id="addrInputPhone" name="Phone" placeholder="+1 (212) 555-0194" oninput="this.value = this.value.replace(/[^0-9\+\-\s\(\)]/g, '')" class="w-full px-3 py-2 rounded-lg bg-surface-container border border-outline-variant/30 text-on-surface font-body-sm focus:border-secondary outline-none" />
         </div>
         <div>
           <label class="block font-label-caps text-label-caps uppercase text-outline mb-1">Country</label>
@@ -897,12 +898,12 @@
 
       <div>
         <label class="block font-label-caps text-label-caps uppercase text-outline mb-1">Street Address</label>
-        <input type="text" id="addrInputStreet" name="StreetAddress" required placeholder="House number and street name" class="w-full px-3 py-2 rounded-lg bg-surface-container border border-outline-variant/30 text-on-surface font-body-sm focus:border-secondary outline-none" />
+        <input type="text" id="addrInputStreet" name="StreetAddress" required placeholder="350 Fifth Avenue" class="w-full px-3 py-2 rounded-lg bg-surface-container border border-outline-variant/30 text-on-surface font-body-sm focus:border-secondary outline-none" />
       </div>
 
       <div>
         <label class="block font-label-caps text-label-caps uppercase text-outline mb-1">Apartment, Suite, Unit (Optional)</label>
-        <input type="text" id="addrInputSuite" name="ApartmentSuite" placeholder="Apt, Suite, Floor, etc." class="w-full px-3 py-2 rounded-lg bg-surface-container border border-outline-variant/30 text-on-surface font-body-sm focus:border-secondary outline-none" />
+        <input type="text" id="addrInputSuite" name="ApartmentSuite" placeholder="Apt 4B, Suite 2100" class="w-full px-3 py-2 rounded-lg bg-surface-container border border-outline-variant/30 text-on-surface font-body-sm focus:border-secondary outline-none" />
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -918,7 +919,7 @@
         </div>
         <div>
           <label class="block font-label-caps text-label-caps uppercase text-outline mb-1">Postal Code</label>
-          <input type="text" id="addrInputZip" name="PostalCode" required placeholder="Zip code" oninput="this.value = this.value.replace(/[^0-9\-]/g, ''); validateModalPostalLive();" class="w-full px-3 py-2 rounded-lg bg-surface-container border border-outline-variant/30 text-on-surface font-body-sm focus:border-secondary outline-none" />
+          <input type="text" id="addrInputZip" name="PostalCode" required placeholder="10021 / 90210 (5-digit ZIP)" oninput="SATGeo.sanitizePostalInput(this, document.getElementById('addrInputCountry')?.value || 'United States'); validateModalPostalLive();" class="w-full px-3 py-2 rounded-lg bg-surface-container border border-outline-variant/30 text-on-surface font-body-sm focus:border-secondary outline-none" />
           <div id="addrZipFeedback" class="text-xs pt-1 hidden"></div>
         </div>
       </div>
@@ -1154,6 +1155,7 @@
   </div>
 </div>
 
+<script src="/js/geo-address.js" asp-append-version="true"></script>
 <script>
   let activeTab = 'account';
 
@@ -1315,239 +1317,16 @@
     }
   });
 
-  const MODAL_GEO_DATA = {
-    "India": {
-      "Gujarat": ["Surat", "Ahmedabad", "Vadodara", "Rajkot", "Bhavnagar", "Navsari", "Gandhinagar", "Jamnagar"],
-      "Maharashtra": ["Mumbai", "Pune", "Nagpur", "Thane", "Nashik", "Aurangabad"],
-      "Delhi": ["New Delhi", "Central Delhi", "South Delhi", "North Delhi", "West Delhi"],
-      "Karnataka": ["Bengaluru", "Mysuru", "Mangaluru", "Hubballi", "Belagavi"],
-      "Tamil Nadu": ["Chennai", "Coimbatore", "Madurai", "Tiruchirappalli", "Salem"],
-      "Telangana": ["Hyderabad", "Warangal", "Nizamabad", "Karimnagar"],
-      "Rajasthan": ["Jaipur", "Jodhpur", "Udaipur", "Kota", "Bikaner"],
-      "Uttar Pradesh": ["Lucknow", "Kanpur", "Agra", "Varanasi", "Noida", "Ghaziabad"],
-      "West Bengal": ["Kolkata", "Howrah", "Durgapur", "Siliguri", "Asansol"],
-      "Punjab": ["Ludhiana", "Amritsar", "Jalandhar", "Patiala", "Mohali"],
-      "Haryana": ["Gurugram", "Faridabad", "Panipat", "Ambala", "Karnal"],
-      "Kerala": ["Kochi", "Thiruvananthapuram", "Kozhikode", "Thrissur"],
-      "Madhya Pradesh": ["Indore", "Bhopal", "Gwalior", "Jabalpur"],
-      "Goa": ["Panaji", "Margao", "Vasco da Gama", "Mapusa"]
-    },
-    "United States": {
-      "California": ["Los Angeles", "San Francisco", "San Diego", "San Jose", "Beverly Hills", "Irvine", "Sacramento"],
-      "New York": ["New York City", "Brooklyn", "Manhattan", "Queens", "Buffalo", "Rochester", "Albany"],
-      "Texas": ["Houston", "Dallas", "Austin", "San Antonio", "Fort Worth", "Plano"],
-      "Florida": ["Miami", "Orlando", "Tampa", "Fort Lauderdale", "Jacksonville", "Naples"],
-      "Illinois": ["Chicago", "Naperville", "Aurora", "Rockford", "Joliet"],
-      "Pennsylvania": ["Philadelphia", "Pittsburgh", "Allentown", "Erie"],
-      "Ohio": ["Columbus", "Cleveland", "Cincinnati", "Dayton"],
-      "Georgia": ["Atlanta", "Savannah", "Augusta", "Alpharetta"],
-      "North Carolina": ["Charlotte", "Raleigh", "Durham", "Greensboro"],
-      "New Jersey": ["Jersey City", "Newark", "Princeton", "Hoboken"],
-      "Washington": ["Seattle", "Bellevue", "Tacoma", "Spokane"],
-      "Massachusetts": ["Boston", "Cambridge", "Worcester", "Springfield"],
-      "Nevada": ["Las Vegas", "Reno", "Henderson", "Carson City"],
-      "Colorado": ["Denver", "Colorado Springs", "Boulder", "Aspen"],
-      "Arizona": ["Phoenix", "Scottsdale", "Tucson", "Mesa"],
-      "Virginia": ["Virginia Beach", "Richmond", "Arlington", "Alexandria"],
-      "Michigan": ["Detroit", "Grand Rapids", "Ann Arbor", "Lansing"]
-    },
-    "United Kingdom": {
-      "England": ["London", "Manchester", "Birmingham", "Leeds", "Liverpool", "Bristol", "Newcastle"],
-      "Scotland": ["Edinburgh", "Glasgow", "Aberdeen", "Dundee"],
-      "Wales": ["Cardiff", "Swansea", "Newport"],
-      "Northern Ireland": ["Belfast", "Derry", "Lisburn"]
-    },
-    "Canada": {
-      "Ontario": ["Toronto", "Ottawa", "Mississauga", "Hamilton", "London"],
-      "Quebec": ["Montreal", "Quebec City", "Laval", "Gatineau"],
-      "British Columbia": ["Vancouver", "Victoria", "Surrey", "Burnaby", "Richmond"],
-      "Alberta": ["Calgary", "Edmonton", "Red Deer", "Lethbridge"]
-    },
-    "Australia": {
-      "New South Wales": ["Sydney", "Newcastle", "Central Coast", "Wollongong"],
-      "Victoria": ["Melbourne", "Geelong", "Ballarat", "Bendigo"],
-      "Queensland": ["Brisbane", "Gold Coast", "Sunshine Coast", "Townsville", "Cairns"],
-      "Western Australia": ["Perth", "Mandurah", "Bunbury"],
-      "South Australia": ["Adelaide", "Mount Gambier"],
-      "Tasmania": ["Hobart", "Launceston"]
-    },
-    "United Arab Emirates": {
-      "Dubai": ["Dubai City", "Downtown Dubai", "Dubai Marina", "Palm Jumeirah", "Jumeirah Beach"],
-      "Abu Dhabi": ["Abu Dhabi City", "Al Ain", "Al Dhafra", "Yas Island"],
-      "Sharjah": ["Sharjah City", "Khor Fakkan", "Kalba"],
-      "Ajman": ["Ajman City"],
-      "Ras Al Khaimah": ["Ras Al Khaimah City"]
-    },
-    "Singapore": {
-      "Central": ["Singapore", "Orchard", "Marina Bay", "Downtown Core", "Bugis", "Novena"],
-      "East": ["Tampines", "Bedok", "Pasir Ris", "Changi"],
-      "West": ["Jurong East", "Clementi", "Bukit Batok"],
-      "North": ["Woodlands", "Yishun", "Sembawang"]
-    },
-    "Germany": {
-      "Bavaria": ["Munich", "Nuremberg", "Augsburg", "Regensburg"],
-      "Berlin": ["Berlin City", "Mitte", "Charlottenburg", "Pankow"],
-      "North Rhine-Westphalia": ["Cologne", "Düsseldorf", "Dortmund", "Essen", "Bonn"],
-      "Hesse": ["Frankfurt", "Wiesbaden", "Kassel", "Darmstadt"],
-      "Hamburg": ["Hamburg City", "Altona", "Wandsbek"]
-    },
-    "France": {
-      "Île-de-France": ["Paris", "Boulogne-Billancourt", "Saint-Denis", "Versailles"],
-      "Provence-Alpes-Côte d'Azur": ["Marseille", "Nice", "Toulon", "Aix-en-Provence", "Cannes"],
-      "Auvergne-Rhône-Alpes": ["Lyon", "Saint-Étienne", "Grenoble", "Villeurbanne"],
-      "Nouvelle-Aquitaine": ["Bordeaux", "Limoges", "Poitiers", "Pau"]
-    }
-  };
+  const MODAL_GEO_DATA = SATGeo.GEO_DATA;
 
   function populateModalStateCity(country, targetState, targetCity) {
     const stateEl = document.getElementById('addrInputState');
     if (!stateEl) return;
-    stateEl.innerHTML = '';
-    const states = MODAL_GEO_DATA[country] || {};
-    const stateKeys = Object.keys(states);
-    if (stateKeys.length === 0) {
-      const opt = document.createElement('option');
-      opt.value = targetState || 'Standard';
-      opt.textContent = targetState || 'Standard';
-      stateEl.appendChild(opt);
-    } else {
-      stateKeys.forEach(st => {
-        const opt = document.createElement('option');
-        opt.value = st;
-        opt.textContent = st;
-        if (targetState && targetState.toLowerCase() === st.toLowerCase()) opt.selected = true;
-        stateEl.appendChild(opt);
-      });
-    }
-    onModalStateChanged(targetCity);
+    SATGeo.populateStateDropdown(stateEl, country, targetState, () => onModalStateChanged(targetCity));
   }
 
-  const US_STATE_ZIP_PREFIXES = {
-    "California": ["90", "91", "92", "93", "94", "95", "96"],
-    "New York": ["10", "11", "12", "13", "14"],
-    "Texas": ["75", "76", "77", "78", "79", "73", "88"],
-    "Florida": ["32", "33", "34"],
-    "Illinois": ["60", "61", "62"],
-    "Pennsylvania": ["15", "16", "17", "18", "19"],
-    "Ohio": ["43", "44", "45"],
-    "Georgia": ["30", "31", "39"],
-    "North Carolina": ["27", "28"],
-    "New Jersey": ["07", "08"],
-    "Washington": ["98", "99"],
-    "Massachusetts": ["01", "02"],
-    "Nevada": ["88", "89"],
-    "Colorado": ["80", "81"],
-    "Arizona": ["85", "86"],
-    "Virginia": ["20", "22", "23", "24"],
-    "Michigan": ["48", "49"]
-  };
-
-  const INDIA_STATE_PIN_PREFIXES = {
-    "Gujarat": ["36", "37", "38", "39"],
-    "Maharashtra": ["40", "41", "42", "43", "44"],
-    "Delhi": ["11"],
-    "Karnataka": ["56", "57", "58", "59"],
-    "Tamil Nadu": ["60", "61", "62", "63", "64"],
-    "Telangana": ["50"],
-    "Rajasthan": ["30", "31", "32", "33", "34"],
-    "Uttar Pradesh": ["20", "21", "22", "23", "24", "25", "26", "27", "28"],
-    "West Bengal": ["70", "71", "72", "73", "74"],
-    "Punjab": ["14", "15"],
-    "Haryana": ["12", "13"],
-    "Kerala": ["67", "68", "69"],
-    "Madhya Pradesh": ["45", "46", "47", "48"],
-    "Goa": ["40"]
-  };
-
-  function validatePostalStrict(postal, country, state, city) {
-    if (!postal || !postal.trim()) {
-      return { valid: false, message: 'Postal / ZIP code is required.' };
-    }
-    const clean = postal.trim();
-    const digitsOnly = clean.replace(/\D/g, '');
-
-    if (country === 'United States') {
-      if (digitsOnly.length === 6) {
-        return {
-          valid: false,
-          message: `"${clean}" is a 6-digit Indian PIN. For United States, enter a 5-digit ZIP code (e.g. 90210).`
-        };
-      }
-      if (!/^\d{5}(-\d{4})?$/.test(clean)) {
-        return { valid: false, message: 'Please enter a valid 5-digit US ZIP code (e.g. 90210 or 10001).' };
-      }
-
-      const prefix = clean.substring(0, 2);
-      if (state && US_STATE_ZIP_PREFIXES[state]) {
-        const allowed = US_STATE_ZIP_PREFIXES[state];
-        if (!allowed.includes(prefix)) {
-          let foundState = Object.keys(US_STATE_ZIP_PREFIXES).find(s => US_STATE_ZIP_PREFIXES[s].includes(prefix));
-          const hint = state === 'California' ? 'e.g. 90001 or 90210' : (state === 'New York' ? 'e.g. 10001 or 10021' : '');
-          return {
-            valid: false,
-            message: foundState 
-              ? `ZIP code ${clean} belongs to ${foundState}, not ${state}. ${hint ? '(' + hint + ')' : ''}`
-              : `ZIP code ${clean} does not match state of ${state}.`
-          };
-        }
-      }
-      return { valid: true, message: `Valid ${state || 'United States'} postal format & armored service area.` };
-    }
-
-    if (country === 'India') {
-      if (digitsOnly.length === 5) {
-        return {
-          valid: false,
-          message: `"${clean}" is a 5-digit US ZIP code. India requires a 6-digit PIN code (e.g. 411001 for Pune, Maharashtra).`
-        };
-      }
-      if (!/^\d{6}$/.test(clean)) {
-        return { valid: false, message: 'Please enter a valid 6-digit Indian PIN code (e.g. 411001).' };
-      }
-
-      const prefix = clean.substring(0, 2);
-      if (state && INDIA_STATE_PIN_PREFIXES[state]) {
-        const allowed = INDIA_STATE_PIN_PREFIXES[state];
-        if (!allowed.includes(prefix)) {
-          let foundState = Object.keys(INDIA_STATE_PIN_PREFIXES).find(s => INDIA_STATE_PIN_PREFIXES[s].includes(prefix));
-          const hint = state === 'Maharashtra' ? 'starts with 40-44, e.g. 411001 for Pune' : (state === 'Gujarat' ? 'starts with 36-39, e.g. 395006 for Surat' : '');
-          return {
-            valid: false,
-            message: foundState
-              ? `PIN code ${clean} belongs to ${foundState}, not ${state}. ${hint ? '(' + hint + ')' : ''}`
-              : `PIN code ${clean} does not match state of ${state}.`
-          };
-        }
-      }
-      return { valid: true, message: `Valid ${state || 'India'} PIN format & armored service area.` };
-    }
-
-    if (country === 'Canada') {
-      if (!/^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/.test(clean)) {
-        return { valid: false, message: 'Please enter a valid Canadian Postal Code (e.g. K1A 0B1).' };
-      }
-      return { valid: true, message: 'Valid Canada postal format & armored service area.' };
-    }
-
-    if (country === 'United Kingdom') {
-      if (!/^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i.test(clean)) {
-        return { valid: false, message: 'Please enter a valid UK postcode (e.g. SW1A 1AA).' };
-      }
-      return { valid: true, message: 'Valid UK postal format & armored service area.' };
-    }
-
-    if (country === 'Australia') {
-      if (!/^\d{4}$/.test(clean)) {
-        return { valid: false, message: 'Please enter a valid 4-digit Australian postcode (e.g. 2000).' };
-      }
-      return { valid: true, message: 'Valid Australia postal format & armored service area.' };
-    }
-
-    if (clean.length < 3) {
-      return { valid: false, message: 'Please enter a valid postal code.' };
-    }
-
-    return { valid: true, message: `Valid ${country} postal format & armored service area.` };
+  function validatePostalStrict(postal, country, state) {
+    return SATGeo.validatePostalStrict(postal, country, state);
   }
 
   function validateModalPostalLive() {
@@ -1628,6 +1407,11 @@
 
   function onModalCountryChanged() {
     const country = document.getElementById('addrInputCountry')?.value || 'United States';
+    const zipEl = document.getElementById('addrInputZip');
+    if (zipEl) {
+      zipEl.placeholder = SATGeo.getPostalPlaceholder(country);
+      SATGeo.sanitizePostalInput(zipEl, country);
+    }
     populateModalStateCity(country);
     validateModalPostalLive();
   }
@@ -1637,22 +1421,7 @@
     const state = document.getElementById('addrInputState')?.value || '';
     const cityEl = document.getElementById('addrInputCity');
     if (!cityEl) return;
-    cityEl.innerHTML = '';
-    const cities = (MODAL_GEO_DATA[country] && MODAL_GEO_DATA[country][state]) ? MODAL_GEO_DATA[country][state] : [];
-    if (cities.length === 0) {
-      const opt = document.createElement('option');
-      opt.value = targetCity || 'Metro Area';
-      opt.textContent = targetCity || 'Metro Area';
-      cityEl.appendChild(opt);
-    } else {
-      cities.forEach(ct => {
-        const opt = document.createElement('option');
-        opt.value = ct;
-        opt.textContent = ct;
-        if (targetCity && targetCity.toLowerCase() === ct.toLowerCase()) opt.selected = true;
-        cityEl.appendChild(opt);
-      });
-    }
+    SATGeo.populateCityDropdown(cityEl, country, state, targetCity);
     validateModalPostalLive();
   }
 
