@@ -1754,17 +1754,21 @@
 
           <!-- Diamond Setting Coverage: Just Bezel, Half Ice, Full Ice Out -->
           <div style="margin-top: 10px;">
-            <div class="opt-label">Diamond Setting Coverage: <span id="lblCoverage">Just Bezel</span></div>
-            <div class="carat-btn-list" id="watchCoverageBtnList">
-              <button type="button" class="carat-btn active" onclick="setWatchCoverage('Just Bezel', this)">
+            <div class="opt-label">Diamond Setting Coverage: <span id="lblCoverage" style="color:#fbbf24;">Select Coverage *</span></div>
+            <div class="carat-btn-list" id="watchCoverageBtnList" style="border-radius:10px; transition:all 0.2s ease;">
+              <button type="button" class="carat-btn" id="btnWatchJustBezel" onclick="setWatchCoverage('Just Bezel', this)">
                 Just Bezel
               </button>
-              <button type="button" class="carat-btn" onclick="setWatchCoverage('Half Ice', this)">
+              <button type="button" class="carat-btn" id="btnWatchHalfIce" onclick="setWatchCoverage('Half Ice', this)">
                 Half Ice
               </button>
-              <button type="button" class="carat-btn" onclick="setWatchCoverage('Full Ice Out', this)">
+              <button type="button" class="carat-btn" id="btnWatchFullIce" onclick="setWatchCoverage('Full Ice Out', this)">
                 Full Ice Out
               </button>
+            </div>
+            <div id="watchCoverageWarning" style="display:none; margin-top:8px; padding:10px 12px; border-radius:10px; background:rgba(245, 158, 11, 0.14); border:1px solid rgba(245, 158, 11, 0.55); color:#fde68a; font-size:12.5px; font-weight:600; align-items:center; gap:8px;">
+              <i class="fa-solid fa-triangle-exclamation" style="color:#fbbf24;"></i>
+              <span id="watchCoverageWarningText">Please select the Full Ice Out option before placing your order.</span>
             </div>
           </div>
 
@@ -2746,32 +2750,86 @@
 
     let selectedWatchMovement = 'Japan';
     let selectedWatchStone = 'Moissanite';
-    let selectedWatchCoverage = 'Just Bezel';
+    let selectedWatchCoverage = '';
     const customWatchMatrix = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.WatchMatrixPrices ?? new Dictionary<string, decimal>()));
     const customWatchEnabled = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.WatchMatrixEnabled ?? new Dictionary<string, bool>()));
 
     function syncWatchOptionAvailability() {
       if (!isWatch || !customWatchEnabled || Object.keys(customWatchEnabled).length === 0) return;
       const isCovEnabled = (mov, st, cov) => !(`${mov}|${st}|${cov}` in customWatchEnabled) || !!customWatchEnabled[`${mov}|${st}|${cov}`];
-      const movs = ['japan', 'swiss'];
       const stones = ['moissanite', 'lab grown diamond'];
       const covs = ['just bezel', 'half ice', 'full ice out'];
 
-      document.getElementById('btnWatchJapan')?.style.setProperty('display', stones.some(s => covs.some(c => isCovEnabled('japan', s, c))) ? '' : 'none');
-      document.getElementById('btnWatchSwiss')?.style.setProperty('display', stones.some(s => covs.some(c => isCovEnabled('swiss', s, c))) ? '' : 'none');
+      const btnJapan = document.getElementById('btnWatchJapan');
+      const btnSwiss = document.getElementById('btnWatchSwiss');
+      const hasJapan = stones.some(s => covs.some(c => isCovEnabled('japan', s, c)));
+      const hasSwiss = stones.some(s => covs.some(c => isCovEnabled('swiss', s, c)));
+      btnJapan?.style.setProperty('display', hasJapan ? '' : 'none');
+      btnSwiss?.style.setProperty('display', hasSwiss ? '' : 'none');
+
+      if (selectedWatchMovement.toLowerCase().includes('japan') && !hasJapan && hasSwiss) {
+        selectedWatchMovement = 'Swiss';
+        selectedMetal = 'Swiss';
+        const lblM = document.getElementById('lblMetal');
+        if (lblM) lblM.textContent = 'Swiss';
+        btnJapan?.classList.remove('active');
+        btnSwiss?.classList.add('active');
+      } else if (selectedWatchMovement.toLowerCase().includes('swiss') && !hasSwiss && hasJapan) {
+        selectedWatchMovement = 'Japan';
+        selectedMetal = 'Japan';
+        const lblM = document.getElementById('lblMetal');
+        if (lblM) lblM.textContent = 'Japan';
+        btnSwiss?.classList.remove('active');
+        btnJapan?.classList.add('active');
+      }
 
       const curMov = (selectedWatchMovement || 'Japan').toLowerCase().includes('swiss') ? 'swiss' : 'japan';
-      document.getElementById('btnWatchMoiss')?.style.setProperty('display', covs.some(c => isCovEnabled(curMov, 'moissanite', c)) ? '' : 'none');
-      document.getElementById('btnWatchLab')?.style.setProperty('display', covs.some(c => isCovEnabled(curMov, 'lab grown diamond', c)) ? '' : 'none');
+      const btnMoiss = document.getElementById('btnWatchMoiss');
+      const btnLab = document.getElementById('btnWatchLab');
+      const hasMoiss = covs.some(c => isCovEnabled(curMov, 'moissanite', c));
+      const hasLab = covs.some(c => isCovEnabled(curMov, 'lab grown diamond', c));
+      btnMoiss?.style.setProperty('display', hasMoiss ? '' : 'none');
+      btnLab?.style.setProperty('display', hasLab ? '' : 'none');
+
+      if (selectedWatchStone.toLowerCase().includes('moissanite') && !hasMoiss && hasLab) {
+        selectedWatchStone = 'Lab Grown Diamond';
+        selectedCarat = 'Lab Grown Diamond';
+        currentStoneType = 'LabGrownDiamond';
+        const lblC = document.getElementById('lblCarat');
+        if (lblC) lblC.textContent = 'Lab Grown Diamond';
+        btnMoiss?.classList.remove('active');
+        btnLab?.classList.add('active');
+      } else if (selectedWatchStone.toLowerCase().includes('lab') && !hasLab && hasMoiss) {
+        selectedWatchStone = 'Moissanite';
+        selectedCarat = 'Moissanite';
+        currentStoneType = 'Moissanite';
+        const lblC = document.getElementById('lblCarat');
+        if (lblC) lblC.textContent = 'Moissanite';
+        btnLab?.classList.remove('active');
+        btnMoiss?.classList.add('active');
+      }
 
       const curSt = (selectedWatchStone || 'Moissanite').toLowerCase().includes('lab') ? 'lab grown diamond' : 'moissanite';
       document.querySelectorAll('#watchCoverageBtnList .carat-btn').forEach(btn => {
         const txt = btn.textContent.toLowerCase();
         const ck = txt.includes('full') ? 'full ice out' : (txt.includes('half') ? 'half ice' : 'just bezel');
-        btn.style.display = isCovEnabled(curMov, curSt, ck) ? '' : 'none';
+        const enabled = isCovEnabled(curMov, curSt, ck);
+        btn.style.display = enabled ? '' : 'none';
+        if (!enabled && btn.classList.contains('active')) {
+          btn.classList.remove('active');
+          selectedWatchCoverage = '';
+          const lblCov = document.getElementById('lblCoverage');
+          if (lblCov) {
+            lblCov.textContent = 'Select Coverage *';
+            lblCov.style.color = '#fbbf24';
+          }
+        }
       });
     }
-    if (isWatch) syncWatchOptionAvailability();
+    if (isWatch) {
+      syncWatchOptionAvailability();
+      updateWatchDynamicUI();
+    }
 
     const watchPricingMatrix = {
       'japan': {
@@ -2823,11 +2881,18 @@
     function setWatchCoverage(cov, btn) {
       selectedWatchCoverage = cov;
       const lbl = document.getElementById('lblCoverage');
-      if (lbl) lbl.textContent = cov;
+      if (lbl) {
+        lbl.textContent = cov;
+        lbl.style.color = '';
+      }
       const container = document.getElementById('watchCoverageBtnList');
       if (container) {
         container.querySelectorAll('.carat-btn').forEach(b => b.classList.remove('active'));
+        container.style.outline = '';
+        container.style.padding = '';
       }
+      const warn = document.getElementById('watchCoverageWarning');
+      if (warn) warn.style.display = 'none';
       if (btn) btn.classList.add('active');
       recalculatePrice();
     }
@@ -2922,7 +2987,17 @@
       if (isWatch) {
         const mov = (selectedWatchMovement || 'Japan').toLowerCase().includes('swiss') ? 'swiss' : 'japan';
         const st = (selectedWatchStone || 'Moissanite').toLowerCase().includes('lab') ? 'lab grown diamond' : 'moissanite';
-        let cov = (selectedWatchCoverage || 'Just Bezel').toLowerCase();
+        let previewCov = selectedWatchCoverage;
+        if (!previewCov) {
+          const fullBtn = document.getElementById('btnWatchFullIce');
+          if (fullBtn && fullBtn.style.display !== 'none') {
+            previewCov = 'Full Ice Out';
+          } else {
+            const firstVisibleCov = Array.from(document.querySelectorAll('#watchCoverageBtnList .carat-btn')).find(b => b.style.display !== 'none');
+            previewCov = firstVisibleCov ? firstVisibleCov.textContent.trim() : 'Full Ice Out';
+          }
+        }
+        let cov = previewCov.toLowerCase();
         if (cov.includes('full')) cov = 'full ice out';
         else if (cov.includes('half')) cov = 'half ice';
         else cov = 'just bezel';
@@ -2969,7 +3044,7 @@
         if (isLooseDiamond) {
           floatSpecs.textContent = `Emerald Cut • Loose Lab Diamond • IGI Certified`;
         } else if (isWatch) {
-          floatSpecs.textContent = `${selectedWatchMovement} Movement • ${selectedWatchStone} • ${selectedWatchCoverage} • 41 mm Case`;
+          floatSpecs.textContent = `${selectedWatchMovement} Movement • ${selectedWatchStone} • ${selectedWatchCoverage || 'Select Coverage'} • 41 mm Case`;
         } else {
           const stoneLabel = currentStoneType === 'Moissanite' ? 'Moissanite' : 'Lab Diamond';
           const sizeShort = (selectedRingSize || 'US 6.0').split(' ')[0] + ' ' + ((selectedRingSize || '').split(' ')[1] || '');
@@ -3191,7 +3266,64 @@
       recalculatePrice();
     }
 
+    function ensureWatchCoverageOrWarn() {
+      const isWatchItem = @(isWatch ? "true" : "false");
+      if (!isWatchItem || selectedWatchCoverage) return true;
+
+      const fullBtn = document.getElementById('btnWatchFullIce');
+      const fullVisible = fullBtn && fullBtn.style.display !== 'none';
+      const warnMsg = fullVisible
+        ? 'Please select the Full Ice Out option before placing your order.'
+        : 'Please select Diamond Setting Coverage before placing your order.';
+
+      const warnBox = document.getElementById('watchCoverageWarning');
+      const warnText = document.getElementById('watchCoverageWarningText');
+      if (warnText) warnText.textContent = warnMsg;
+      if (warnBox) warnBox.style.display = 'flex';
+
+      const covList = document.getElementById('watchCoverageBtnList');
+      if (covList) {
+        covList.style.outline = '2px solid #f59e0b';
+        covList.style.padding = '6px';
+        covList.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      if (window.Swal) {
+        Swal.fire({
+          icon: 'warning',
+          title: 'Select Diamond Coverage',
+          text: warnMsg,
+          confirmButtonColor: '#d4b878',
+          background: '#16141a',
+          color: '#ffffff'
+        });
+      } else {
+        alert(warnMsg);
+      }
+      return false;
+    }
+
+    function autoSelectWatchFullIceForWishlist() {
+      if (!isWatch) return;
+      const fullBtn = document.getElementById('btnWatchFullIce');
+      if (fullBtn && fullBtn.style.display !== 'none') {
+        if (selectedWatchCoverage !== 'Full Ice Out') {
+          setWatchCoverage('Full Ice Out', fullBtn);
+        }
+        return;
+      }
+      if (!selectedWatchCoverage) {
+        const firstVisible = Array.from(document.querySelectorAll('#watchCoverageBtnList .carat-btn')).find(b => b.style.display !== 'none');
+        if (firstVisible) {
+          setWatchCoverage(firstVisible.textContent.trim(), firstVisible);
+        }
+      }
+    }
+
     function executeAddToCart() {
+      if (!ensureWatchCoverageOrWarn()) {
+        return;
+      }
+
       const isAuth = @(User.Identity?.IsAuthenticated == true ? "true" : "false");
       if (!isAuth) {
         showAuthRequiredModal('cart');
@@ -3213,7 +3345,7 @@
         const variantTitle = isLoose 
           ? `@Model.Name (IGI Certified Loose Diamond)` 
           : (isWatchItem
-              ? `@Model.Name (${selectedMetal} Movement, ${selectedCarat}, 41 mm Stainless Steel${engraving ? `, Engraved: "${engraving}"` : ''})`
+              ? `@Model.Name (${selectedWatchMovement} Movement, ${selectedWatchStone}, ${selectedWatchCoverage}, 41 mm Stainless Steel${engraving ? `, Engraved: "${engraving}"` : ''})`
               : `@Model.Name (${stoneName}, ${selectedMetal}, ${selectedCarat}, Size: ${ringSize}${engraving ? `, Engraved: "${engraving}"` : ''})`);
 
         function getCartStorageKey() {
@@ -3278,6 +3410,8 @@
     }
 
     async function executeToggleWishlist(btn) {
+      autoSelectWatchFullIceForWishlist();
+
       const isAuth = @(User.Identity?.IsAuthenticated == true ? "true" : "false");
       if (!isAuth) {
         showAuthRequiredModal('wishlist');

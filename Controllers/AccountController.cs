@@ -307,6 +307,7 @@ namespace SAT1.Controllers
         public class GoogleAuthRequest
         {
             public string? Credential { get; set; }
+            public string? AccessToken { get; set; }
             public string? ReturnUrl { get; set; }
         }
 
@@ -314,33 +315,59 @@ namespace SAT1.Controllers
         [IgnoreAntiforgeryToken]
         public async Task<IActionResult> GoogleSignIn([FromBody] GoogleAuthRequest req)
         {
-            if (string.IsNullOrWhiteSpace(req?.Credential))
+            if (string.IsNullOrWhiteSpace(req?.Credential) && string.IsNullOrWhiteSpace(req?.AccessToken))
             {
                 return Json(new { success = false, message = "Missing Google identity credential token." });
             }
 
             try
             {
-                var parts = req.Credential.Split('.');
-                if (parts.Length < 2)
+                string? email = "";
+                string? name = "";
+                string? sub = "";
+                string? tokenPhone = null;
+
+                if (!string.IsNullOrWhiteSpace(req.Credential))
                 {
-                    return Json(new { success = false, message = "Invalid credential payload format." });
-                }
+                    var parts = req.Credential.Split('.');
+                    if (parts.Length < 2)
+                    {
+                        return Json(new { success = false, message = "Invalid credential payload format." });
+                    }
 
-                var base64 = parts[1].Replace('-', '+').Replace('_', '/');
-                switch (base64.Length % 4)
+                    var base64 = parts[1].Replace('-', '+').Replace('_', '/');
+                    switch (base64.Length % 4)
+                    {
+                        case 2: base64 += "=="; break;
+                        case 3: base64 += "="; break;
+                    }
+
+                    var json = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(base64));
+                    using var doc = System.Text.Json.JsonDocument.Parse(json);
+                    var root = doc.RootElement;
+
+                    email = root.TryGetProperty("email", out var e) ? e.GetString() : "";
+                    name = root.TryGetProperty("name", out var n) ? n.GetString() : "";
+                    sub = root.TryGetProperty("sub", out var s) ? s.GetString() : "";
+                    tokenPhone = root.TryGetProperty("phone_number", out var p) ? p.GetString() : (root.TryGetProperty("phone", out var ph) ? ph.GetString() : null);
+                }
+                else
                 {
-                    case 2: base64 += "=="; break;
-                    case 3: base64 += "="; break;
+                    using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+                    using var msg = new HttpRequestMessage(HttpMethod.Get, "https://www.googleapis.com/oauth2/v3/userinfo");
+                    msg.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", req.AccessToken!.Trim());
+                    using var resp = await http.SendAsync(msg);
+                    if (!resp.IsSuccessStatusCode)
+                    {
+                        return Json(new { success = false, message = "Unable to verify Google access token. Please try again." });
+                    }
+                    var json = await resp.Content.ReadAsStringAsync();
+                    using var doc = System.Text.Json.JsonDocument.Parse(json);
+                    var root = doc.RootElement;
+                    email = root.TryGetProperty("email", out var e) ? e.GetString() : "";
+                    name = root.TryGetProperty("name", out var n) ? n.GetString() : "";
+                    sub = root.TryGetProperty("sub", out var s) ? s.GetString() : "";
                 }
-
-                var json = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(base64));
-                using var doc = System.Text.Json.JsonDocument.Parse(json);
-                var root = doc.RootElement;
-
-                var email = root.TryGetProperty("email", out var e) ? e.GetString() : "";
-                var name = root.TryGetProperty("name", out var n) ? n.GetString() : "";
-                var sub = root.TryGetProperty("sub", out var s) ? s.GetString() : "";
 
                 if (string.IsNullOrEmpty(email))
                 {
@@ -348,9 +375,8 @@ namespace SAT1.Controllers
                 }
 
                 var user = await _authBal.GetOrCreateGoogleUserAsync(email, name ?? "Valued Client", sub ?? "");
-                
+
                 // Extract phone from Google token if present and user has no phone set yet
-                var tokenPhone = root.TryGetProperty("phone_number", out var p) ? p.GetString() : (root.TryGetProperty("phone", out var ph) ? ph.GetString() : null);
                 if (!string.IsNullOrWhiteSpace(tokenPhone) && string.IsNullOrWhiteSpace(user.Phone))
                 {
                     user.Phone = System.Net.WebUtility.HtmlDecode(tokenPhone).Replace("&#x2B;", "+").Replace("&#43;", "+").Trim();

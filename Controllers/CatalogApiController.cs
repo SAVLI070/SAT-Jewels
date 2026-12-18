@@ -313,8 +313,6 @@ namespace SAT1.Controllers
             }
 
             const long maxFileSizeBytes = 15 * 1024 * 1024; // 15 MB limit
-            var allowedExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".jpg", ".jpeg", ".png", ".webp", ".jfif", ".gif" };
-
             var cloudName = _configuration["Cloudinary:CloudName"] ?? "ihcs8m6o";
             var apiKey = _configuration["Cloudinary:ApiKey"];
             var apiSecret = _configuration["Cloudinary:ApiSecret"];
@@ -340,9 +338,9 @@ namespace SAT1.Controllers
                 }
 
                 var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
-                if (!allowedExtensions.Contains(ext))
+                if (!AllowedImageExtensions.Contains(ext))
                 {
-                    return BadRequest(new { success = false, message = $"Security Alert: Invalid file type '{ext}'. Supported formats: JPG, PNG, WebP." });
+                    return BadRequest(new { success = false, message = $"Security Alert: Invalid file type '{ext}'. Supported formats: JPG, PNG, WebP, HEIC, AVIF." });
                 }
 
                 var ct = (file.ContentType ?? "").ToLowerInvariant();
@@ -357,12 +355,7 @@ namespace SAT1.Controllers
                     await file.CopyToAsync(memoryStream);
                     memoryStream.Position = 0;
 
-                    var uploadParams = new ImageUploadParams
-                    {
-                        File = new FileDescription(file.FileName, memoryStream),
-                        Folder = folderName,
-                        Overwrite = true
-                    };
+                    var uploadParams = BuildCloudinaryUploadParams(file.FileName, memoryStream, folderName, ext);
 
                     var uploadResult = await cloudinary.UploadAsync(uploadParams);
                     var returnedUrl = uploadResult?.SecureUrl?.ToString() ?? uploadResult?.Url?.ToString();
@@ -384,6 +377,27 @@ namespace SAT1.Controllers
             return Ok(new { success = true, count = savedUrls.Count, urls = savedUrls });
         }
 
+        private static readonly HashSet<string> AllowedImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ".jpg", ".jpeg", ".png", ".webp", ".jfif", ".gif", ".avif", ".heic", ".heif", ".bmp"
+        };
+
+        private static ImageUploadParams BuildCloudinaryUploadParams(string fileName, Stream stream, string folder, string ext)
+        {
+            var p = new ImageUploadParams
+            {
+                File = new FileDescription(fileName, stream),
+                Folder = folder,
+                Overwrite = true
+            };
+            // Convert Apple HEIC/HEIF and AVIF uploads to standard JPG so all desktop/mobile browsers render them reliably
+            if (ext == ".heic" || ext == ".heif" || ext == ".avif")
+            {
+                p.Format = "jpg";
+            }
+            return p;
+        }
+
         // OWASP A08: DIRECT-TO-CLOUDINARY SINGLE IMAGE UPLOAD
         [HttpPost("upload-image")]
         public async Task<IActionResult> UploadSingleImage([FromForm] IFormFile? file, [FromQuery] string? folder)
@@ -399,8 +413,6 @@ namespace SAT1.Controllers
             }
 
             const long maxFileSizeBytes = 15 * 1024 * 1024; // 15 MB limit
-            var allowedExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".jpg", ".jpeg", ".png", ".webp", ".jfif", ".gif", ".avif", ".heic", ".bmp" };
-
             var cloudName = _configuration["Cloudinary:CloudName"] ?? "ihcs8m6o";
             var apiKey = _configuration["Cloudinary:ApiKey"];
             var apiSecret = _configuration["Cloudinary:ApiSecret"];
@@ -416,9 +428,9 @@ namespace SAT1.Controllers
             }
 
             var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
-            if (!allowedExtensions.Contains(ext))
+            if (!AllowedImageExtensions.Contains(ext))
             {
-                return BadRequest(new { success = false, message = "Invalid file type. Only PNG, JPG, and WebP are allowed." });
+                return BadRequest(new { success = false, message = $"Invalid file type '{ext}'. Supported formats: JPG, PNG, WebP, HEIC, AVIF." });
             }
 
             var ct = (file.ContentType ?? "").ToLowerInvariant();
@@ -436,12 +448,8 @@ namespace SAT1.Controllers
                 await file.CopyToAsync(memoryStream);
                 memoryStream.Position = 0;
 
-                var uploadParams = new ImageUploadParams
-                {
-                    File = new FileDescription(file.FileName, memoryStream),
-                    Folder = string.IsNullOrWhiteSpace(folder) ? "sat_jewels/categories" : folder,
-                    Overwrite = true
-                };
+                var targetFolder = string.IsNullOrWhiteSpace(folder) ? "sat_jewels/categories" : folder;
+                var uploadParams = BuildCloudinaryUploadParams(file.FileName, memoryStream, targetFolder, ext);
 
                 var uploadResult = await cloudinary.UploadAsync(uploadParams);
                 var returnedUrl = uploadResult?.SecureUrl?.ToString() ?? uploadResult?.Url?.ToString();

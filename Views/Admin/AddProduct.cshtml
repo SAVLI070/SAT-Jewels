@@ -620,8 +620,8 @@
           <div class="upload-dropzone" onclick="document.getElementById('adminUploadFiles').click()" style="border:2px dashed #cbd5e1; border-radius:12px; padding:28px; text-align:center; background:#f8fafc; cursor:pointer;">
             <i class="fa-solid fa-cloud-arrow-up" style="font-size:32px; color:#b45309; margin-bottom:8px; display:block;"></i>
             <div style="font-weight:700; font-size:14px; margin-bottom:4px; color:#0f172a;">Click to Browse or Drag &amp; Drop High-Res Photos</div>
-            <div style="font-size:12px; color:#64748b;">Files will upload directly to Cloudinary and return HTTPS image links.</div>
-            <input type="file" id="adminUploadFiles" multiple accept="image/*" style="display:none;" onchange="handleFileSelect(this)" />
+            <div style="font-size:12px; color:#64748b;">Files will upload directly to Cloudinary and return HTTPS image links (JPG, PNG, WebP, HEIC supported).</div>
+            <input type="file" id="adminUploadFiles" multiple accept="image/*,.heic,.heif,.avif" style="display:none;" onchange="handleFileSelect(this)" />
           </div>
           <div id="uploadStatusText" style="font-size:12px; font-weight:700; color:var(--champagne-gold); margin-top:8px;"></div>
           <div id="uploadPreviewGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(64px, 1fr)); gap:10px; margin-top:14px; width:100%; box-sizing:border-box;"></div>
@@ -1178,11 +1178,12 @@
     if (ov) ov.style.display = 'none';
     imgEl.onerror = null;
     imgEl.src = getCategoryDefaultImg();
+    const isUploadingBlob = (imgEl.dataset.origSrc || '').startsWith('blob:');
     const wrap = imgEl.parentElement;
     if (wrap && !wrap.querySelector('.legacy-url-badge')) {
       const badge = document.createElement('span');
       badge.className = 'legacy-url-badge';
-      badge.textContent = 'Expired URL';
+      badge.textContent = isUploadingBlob ? 'Converting...' : 'Expired URL';
       badge.style.cssText = 'position:absolute; top:2px; left:2px; background:rgba(217,119,6,0.92); color:#fff; font-size:8.5px; font-weight:700; padding:1px 4px; border-radius:4px; z-index:3;';
       wrap.appendChild(badge);
     }
@@ -1205,7 +1206,7 @@
           <i class="fa-solid fa-spinner fa-spin" style="font-size:14px;"></i>
           <span>Image is loading...</span>
         </div>
-        <img src="${displaySrc}" style="width:100%; height:100%; object-fit:cover; position:relative; z-index:1;" alt="Photo ${i+1}"
+        <img src="${displaySrc}" data-orig-src="${u || ''}" style="width:100%; height:100%; object-fit:cover; position:relative; z-index:1;" alt="Photo ${i+1}"
              onload="const ov=this.previousElementSibling; if(ov) ov.style.display='none';"
              onerror="handleStudioThumbError(this)" />
         ${isDeadLegacy ? '<span class="legacy-url-badge" style="position:absolute; top:2px; left:2px; background:rgba(217,119,6,0.92); color:#fff; font-size:8.5px; font-weight:700; padding:1px 4px; border-radius:4px; z-index:3;">Expired URL</span>' : ''}
@@ -1258,6 +1259,7 @@
 
   async function handleFileSelect(input) {
     const files = Array.from(input.files);
+    input.value = '';
     if (files.length === 0) return;
 
     // Instantly display local file previews so admin sees photos right away
