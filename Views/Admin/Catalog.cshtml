@@ -841,6 +841,130 @@
   const ITEMS_PER_LINE = 4; // Exactly 1 line of products (4 cards) on desktop
   const categoryPageMap = {};
   const categoryFilteredItemsMap = {};
+  const CATALOG_STATE_KEY = 'sat_admin_catalog_state';
+
+  function buildCatalogReturnUrl(catId, page) {
+    const activeCat = catId || '';
+    const activePage = page || (activeCat ? (categoryPageMap[activeCat] || 1) : 1);
+    const params = new URLSearchParams();
+    if (activeCat) params.set('cat', activeCat);
+    if (activeCat && activePage > 1) params.set('page', String(activePage));
+    const q = params.toString();
+    return '/Admin/Catalog' + (q ? '?' + q : '');
+  }
+
+  function getOpenCategoryIds() {
+    return (allCategories || [])
+      .filter(c => {
+        const b = document.getElementById(`cat-body-${c.id}`);
+        return b && b.style.display === 'block';
+      })
+      .map(c => String(c.id));
+  }
+
+  function saveCatalogState(focusCatId = null) {
+    try {
+      const openCats = getOpenCategoryIds();
+      const filterCat = document.getElementById('filterCategory')?.value || 'all';
+      const search = document.getElementById('searchCatalog')?.value || '';
+      const activeCat = focusCatId ? String(focusCatId) : (openCats.length === 1 ? openCats[0] : (filterCat !== 'all' ? filterCat : ''));
+      const activePage = activeCat ? (categoryPageMap[activeCat] || 1) : 1;
+
+      sessionStorage.setItem(CATALOG_STATE_KEY, JSON.stringify({
+        pages: { ...categoryPageMap },
+        openCats,
+        filterCat,
+        search,
+        scrollY: window.scrollY || 0,
+        focusCatId: activeCat || null
+      }));
+
+      const url = new URL(window.location.href);
+      if (activeCat) url.searchParams.set('cat', activeCat);
+      else url.searchParams.delete('cat');
+      if (activeCat && activePage > 1) url.searchParams.set('page', String(activePage));
+      else url.searchParams.delete('page');
+      window.history.replaceState(null, '', url.toString());
+    } catch (e) { /* ignore storage restrictions */ }
+  }
+
+  function loadSavedCatalogState() {
+    let saved = null;
+    try {
+      const raw = sessionStorage.getItem(CATALOG_STATE_KEY);
+      if (raw) saved = JSON.parse(raw);
+    } catch (e) { saved = null; }
+
+    const params = new URLSearchParams(window.location.search);
+    const urlCat = params.get('cat');
+    const urlPage = parseInt(params.get('page') || '', 10);
+    if (urlCat) {
+      saved = saved || { pages: {}, openCats: [] };
+      if (!Array.isArray(saved.openCats)) saved.openCats = [];
+      if (!saved.openCats.includes(String(urlCat))) saved.openCats.push(String(urlCat));
+      if (!isNaN(urlPage) && urlPage > 0) {
+        saved.pages = saved.pages || {};
+        saved.pages[String(urlCat)] = urlPage;
+      }
+      saved.focusCatId = String(urlCat);
+    }
+    return saved;
+  }
+
+  function restoreCatalogState(saved) {
+    if (!saved) return;
+    if (saved.pages && typeof saved.pages === 'object') {
+      Object.entries(saved.pages).forEach(([k, v]) => {
+        const p = parseInt(v, 10);
+        if (!isNaN(p) && p > 0) categoryPageMap[k] = p;
+      });
+    }
+
+    const filterDropdown = document.getElementById('filterCategory');
+    if (filterDropdown && saved.filterCat) {
+      const hasOpt = Array.from(filterDropdown.options).some(o => o.value === saved.filterCat);
+      if (hasOpt) filterDropdown.value = saved.filterCat;
+    }
+
+    const searchInput = document.getElementById('searchCatalog');
+    if (searchInput && typeof saved.search === 'string') {
+      searchInput.value = saved.search;
+    }
+
+    const curQuery = (searchInput?.value || '').trim();
+    const curCat = filterDropdown?.value || 'all';
+    if (curQuery !== '' || curCat !== 'all') {
+      filterCatalogTable(true);
+    }
+
+    const openCats = Array.isArray(saved.openCats) ? saved.openCats : [];
+    openCats.forEach(rawCatId => {
+      const cat = (allCategories || []).find(c => String(c.id).toLowerCase() === String(rawCatId).toLowerCase());
+      if (!cat) return;
+      const body = document.getElementById(`cat-body-${cat.id}`);
+      const header = document.getElementById(`cat-header-${cat.id}`);
+      const arrow = document.getElementById(`cat-arrow-${cat.id}`);
+      if (!body || !header) return;
+      if (curCat !== 'all' && curCat !== String(cat.id).toLowerCase()) return;
+
+      const items = curQuery !== '' ? (categoryFilteredItemsMap[cat.id] || getCategoryProducts(cat)) : getCategoryProducts(cat);
+      if (curQuery !== '' && items.length === 0) return;
+
+      body.style.display = 'block';
+      header.classList.add('active');
+      if (arrow) arrow.style.transform = 'rotate(90deg)';
+      renderCategoryItemsGrid(cat.id, items, categoryPageMap[cat.id] || 1);
+    });
+
+    requestAnimationFrame(() => {
+      if (typeof saved.scrollY === 'number' && saved.scrollY > 0) {
+        window.scrollTo({ top: saved.scrollY, behavior: 'auto' });
+      } else if (saved.focusCatId) {
+        const card = document.getElementById(`cat-card-${saved.focusCatId}`);
+        if (card) card.scrollIntoView({ behavior: 'auto', block: 'start' });
+      }
+    });
+  }
 
   const DEFAULT_CATALOG_IMAGE = 'https://res.cloudinary.com/ihcs8m6o/image/upload/v1788366770/sat_jewels/categories/cat_1_engagement_rings.png';
 
@@ -923,11 +1047,16 @@
 
       renderInitialCategoryHeaders(allCategories);
 
-      // If user typed into search input while loading, trigger search immediately
-      const initialQuery = (document.getElementById('searchCatalog')?.value || '').trim();
-      const initialCat = (document.getElementById('filterCategory')?.value || 'all');
-      if (initialQuery !== '' || initialCat !== 'all') {
-        filterCatalogTable();
+      const savedState = loadSavedCatalogState();
+      if (savedState) {
+        restoreCatalogState(savedState);
+      } else {
+        // If user typed into search input while loading, trigger search immediately
+        const initialQuery = (document.getElementById('searchCatalog')?.value || '').trim();
+        const initialCat = (document.getElementById('filterCategory')?.value || 'all');
+        if (initialQuery !== '' || initialCat !== 'all') {
+          filterCatalogTable(true);
+        }
       }
     } catch (err) {
       console.error('Error loading grouped catalog:', err);
@@ -980,7 +1109,7 @@
               <button type="button" class="btn-sync-category" onclick="syncCategoryDone('${cat.id}', '${cat.name}', event)">
                 <i class="fa-solid fa-rotate-right"></i> <span>Sync</span>
               </button>
-              <a href="/Admin/AddProduct?categoryId=${cat.id}" class="btn-add-section-item">
+              <a href="/Admin/AddProduct?categoryId=${cat.id}" class="btn-add-section-item" onclick="saveCatalogState('${cat.id}');">
                 <i class="fa-solid fa-plus"></i> <span>Add</span>
               </a>
             </div>
@@ -1118,7 +1247,7 @@
             </div>
 
             <div class="product-square-card-actions">
-              <a href="/Admin/AddProduct?editId=${item.id}" class="btn-card-edit" onclick="event.stopPropagation();">
+              <a href="/Admin/AddProduct?editId=${item.id}&returnUrl=${encodeURIComponent(buildCatalogReturnUrl(catId, currentPage))}" class="btn-card-edit" onclick="event.stopPropagation(); saveCatalogState('${catId}');">
                 <i class="fa-solid fa-pen-to-square"></i> Edit
               </a>
               <button type="button" class="btn-card-delete" onclick="deleteCatalogItem('${item.id}', '${(item.name || '').replace(/'/g, "\\'")}', event)">
@@ -1161,6 +1290,7 @@
     newPage = Math.max(1, Math.min(newPage, totalPages));
     categoryPageMap[catId] = newPage;
     renderCategoryItemsGrid(catId, items, newPage);
+    saveCatalogState(catId);
   }
 
   async function toggleCategoryAccordion(catId) {
@@ -1193,6 +1323,7 @@
       header.classList.remove('active');
       arrow.style.transform = 'rotate(0deg)';
     }
+    saveCatalogState(catId);
   }
 
   function syncCategoryDone(id, name, event) {
@@ -1202,7 +1333,7 @@
     }
   }
 
-  function filterCatalogTable() {
+  function filterCatalogTable(preservePages = false) {
     const selectedCat = (document.getElementById('filterCategory')?.value || 'all').toLowerCase();
     const rawQuery = (document.getElementById('searchCatalog')?.value || '').trim();
     const query = rawQuery.toLowerCase();
@@ -1244,13 +1375,15 @@
           if (catBody) catBody.style.display = 'block';
           if (catHeader) catHeader.classList.add('active');
           if (catArrow) catArrow.style.transform = 'rotate(90deg)';
-          categoryPageMap[cat.id] = 1;
-          renderCategoryItemsGrid(cat.id, filtered, 1);
+          categoryFilteredItemsMap[cat.id] = filtered;
+          if (!preservePages) categoryPageMap[cat.id] = 1;
+          renderCategoryItemsGrid(cat.id, filtered, categoryPageMap[cat.id] || 1);
         } else {
           if (catCard) catCard.style.display = 'none';
         }
       } else {
         // Normal browsing mode
+        delete categoryFilteredItemsMap[cat.id];
         if (isCatSelected) {
           if (catCard) catCard.style.display = 'block';
           if (selectedCat !== 'all') {
@@ -1285,6 +1418,9 @@
       noResultsNotice.style.display = 'block';
     } else if (noResultsNotice) {
       noResultsNotice.style.display = 'none';
+    }
+    if (!preservePages) {
+      saveCatalogState();
     }
   }
 
@@ -1360,6 +1496,7 @@
           cardEl.style.transform = 'scale(0.85)';
         }
         setTimeout(() => {
+          saveCatalogState();
           loadGroupedCatalog();
         }, 320);
       } else {

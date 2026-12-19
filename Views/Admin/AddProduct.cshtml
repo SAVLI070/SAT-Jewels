@@ -480,8 +480,13 @@
 <div class="add-prod-layout">
   <!-- Left Column: Admin Form Wizard -->
   <div class="add-prod-panel">
-    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:20px;">
-      <h2 id="wizardPageTitle" style="font-family:var(--font-serif); margin:0; font-size:22px; color:#0f172a;">Publish New Fine Jewelry Item</h2>
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:20px; gap:12px; flex-wrap:wrap;">
+      <div style="display:flex; align-items:center; gap:12px;">
+        <a id="btnBackToCatalog" href="/Admin/Catalog" style="display:inline-flex; align-items:center; gap:6px; padding:7px 13px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:9px; color:#334155; text-decoration:none; font-size:12.5px; font-weight:700;">
+          <i class="fa-solid fa-arrow-left"></i> Back to Catalog
+        </a>
+        <h2 id="wizardPageTitle" style="font-family:var(--font-serif); margin:0; font-size:22px; color:#0f172a;">Publish New Fine Jewelry Item</h2>
+      </div>
       <span style="font-size:12px; color:#b45309; font-weight:700;"><i class="fa-solid fa-database"></i> Live Neon DB Sync</span>
     </div>
 
@@ -620,8 +625,8 @@
           <div class="upload-dropzone" onclick="document.getElementById('adminUploadFiles').click()" style="border:2px dashed #cbd5e1; border-radius:12px; padding:28px; text-align:center; background:#f8fafc; cursor:pointer;">
             <i class="fa-solid fa-cloud-arrow-up" style="font-size:32px; color:#b45309; margin-bottom:8px; display:block;"></i>
             <div style="font-weight:700; font-size:14px; margin-bottom:4px; color:#0f172a;">Click to Browse or Drag &amp; Drop High-Res Photos</div>
-            <div style="font-size:12px; color:#64748b;">Files will upload directly to Cloudinary and return HTTPS image links (JPG, PNG, WebP, HEIC supported).</div>
-            <input type="file" id="adminUploadFiles" multiple accept="image/*,.heic,.heif,.avif" style="display:none;" onchange="handleFileSelect(this)" />
+            <div style="font-size:12px; color:#64748b;">Files will upload directly to Cloudinary and return HTTPS image links (All image formats supported: JPG, PNG, WebP, HEIC/iPhone, AVIF, TIFF, BMP, GIF, RAW).</div>
+            <input type="file" id="adminUploadFiles" multiple accept="image/*,.heic,.heif,.avif,.tif,.tiff,.bmp,.jfif,.jxl,.jp2,.svg,.ico,.dng,.raw,.cr2,.nef,.arw" style="display:none;" onchange="handleFileSelect(this)" />
           </div>
           <div id="uploadStatusText" style="font-size:12px; font-weight:700; color:var(--champagne-gold); margin-top:8px;"></div>
           <div id="uploadPreviewGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(64px, 1fr)); gap:10px; margin-top:14px; width:100%; box-sizing:border-box;"></div>
@@ -1295,6 +1300,7 @@
           if (idx !== -1 && data.urls[i]) {
             currentUploadedUrls[idx] = data.urls[i];
           }
+          try { URL.revokeObjectURL(localPreviews[i]); } catch (e) {}
         }
         if (statusText) {
           statusText.innerHTML = `<div style="display:flex; align-items:center; gap:10px; padding:12px 16px; background:#f0fdf4; border:1.5px solid #86efac; border-radius:10px; color:#15803d; font-weight:700; font-size:13px; margin: 10px 0;"><i class="fa-solid fa-circle-check" style="font-size:18px; color:#16a34a;"></i> <span>Successfully uploaded to Cloudinary: ${data.urls.length} photo(s)</span></div>`;
@@ -1306,6 +1312,10 @@
           showToast(`Uploaded ${data.urls.length} photo(s) to Cloudinary!`, 'success');
         }
       } else {
+        currentUploadedUrls = currentUploadedUrls.filter(u => !localPreviews.includes(u));
+        localPreviews.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} });
+        setPreviewImgSrc(currentUploadedUrls[0] || DEFAULT_PRODUCT_IMAGE);
+        renderUploadPreviewGrid();
         const msg = data.message || 'Upload failed';
         if (statusText) statusText.innerHTML = `<div style="display:flex; align-items:center; gap:10px; padding:12px 16px; background:#fef2f2; border:1.5px solid #fca5a5; border-radius:10px; color:#b91c1c; font-weight:700; font-size:13px; margin: 10px 0;"><i class="fa-solid fa-triangle-exclamation" style="font-size:18px; color:#dc2626;"></i> <span>Upload failed: ${msg}</span></div>`;
         if (typeof showToast === 'function') {
@@ -1313,6 +1323,10 @@
         }
       }
     } catch (err) {
+      currentUploadedUrls = currentUploadedUrls.filter(u => !localPreviews.includes(u));
+      localPreviews.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} });
+      setPreviewImgSrc(currentUploadedUrls[0] || DEFAULT_PRODUCT_IMAGE);
+      renderUploadPreviewGrid();
       if (statusText) statusText.innerHTML = `<div style="display:flex; align-items:center; gap:10px; padding:12px 16px; background:#fef2f2; border:1.5px solid #fca5a5; border-radius:10px; color:#b91c1c; font-weight:700; font-size:13px; margin: 10px 0;"><i class="fa-solid fa-triangle-exclamation" style="font-size:18px; color:#dc2626;"></i> <span>Upload error: ${err.message}</span></div>`;
       if (typeof showToast === 'function') {
         showToast('Upload error: ' + err.message, 'error');
@@ -1648,7 +1662,18 @@
     }
   }
 
+  function getCatalogReturnUrl() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const ret = params.get('returnUrl');
+      if (ret && ret.startsWith('/Admin/Catalog')) return ret;
+    } catch (e) {}
+    return '/Admin/Catalog';
+  }
+
   document.addEventListener('DOMContentLoaded', async () => {
+    const backBtn = document.getElementById('btnBackToCatalog');
+    if (backBtn) backBtn.href = getCatalogReturnUrl();
     setPreviewImgSrc(DEFAULT_PRODUCT_IMAGE);
     await loadAdminCategories();
     const urlParams = new URLSearchParams(window.location.search);
@@ -1923,7 +1948,7 @@
           alert(`Success! Product "${title}" saved to Neon DB!`);
         }
         setTimeout(() => {
-          window.location.href = '/Admin/Catalog';
+          window.location.href = getCatalogReturnUrl();
         }, 1200);
       } else {
         showToast(data.message || data.error || 'Saving failed', 'error');

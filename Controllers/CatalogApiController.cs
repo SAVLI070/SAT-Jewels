@@ -307,9 +307,9 @@ namespace SAT1.Controllers
                 return BadRequest(new { success = false, message = "No files uploaded." });
             }
 
-            if (files.Count > 10)
+            if (files.Count > 20)
             {
-                return BadRequest(new { success = false, message = "Maximum 10 images allowed per upload batch." });
+                return BadRequest(new { success = false, message = "Maximum 20 images allowed per upload batch." });
             }
 
             const long maxFileSizeBytes = 15 * 1024 * 1024; // 15 MB limit
@@ -337,16 +337,9 @@ namespace SAT1.Controllers
                     return BadRequest(new { success = false, message = $"File '{file.FileName}' exceeds the 15 MB limit." });
                 }
 
-                var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
-                if (!AllowedImageExtensions.Contains(ext))
+                if (!TryValidateImageFile(file, out var ext, out var validationError))
                 {
-                    return BadRequest(new { success = false, message = $"Security Alert: Invalid file type '{ext}'. Supported formats: JPG, PNG, WebP, HEIC, AVIF." });
-                }
-
-                var ct = (file.ContentType ?? "").ToLowerInvariant();
-                if (!string.IsNullOrEmpty(ct) && !ct.Contains("image") && !ct.Contains("octet-stream"))
-                {
-                    return BadRequest(new { success = false, message = $"Security Alert: Invalid MIME type '{file.ContentType}'." });
+                    return BadRequest(new { success = false, message = validationError });
                 }
 
                 try
@@ -379,19 +372,65 @@ namespace SAT1.Controllers
 
         private static readonly HashSet<string> AllowedImageExtensions = new(StringComparer.OrdinalIgnoreCase)
         {
-            ".jpg", ".jpeg", ".png", ".webp", ".jfif", ".gif", ".avif", ".heic", ".heif", ".bmp"
+            ".jpg", ".jpeg", ".jpe", ".jfif", ".pjpeg", ".pjp",
+            ".png", ".apng", ".webp", ".gif", ".avif", ".heic", ".heif",
+            ".bmp", ".dib", ".tif", ".tiff", ".svg", ".ico", ".cur",
+            ".jp2", ".j2k", ".jpf", ".jpx", ".jxl",
+            ".dng", ".raw", ".cr2", ".nef", ".arw", ".orf", ".rw2", ".sr2", ".psd", ".tga"
         };
+
+        private static readonly HashSet<string> WebSafeImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ".jpg", ".jpeg", ".png", ".webp", ".gif"
+        };
+
+        private static readonly HashSet<string> BlockedUploadExtensions = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ".exe", ".dll", ".bat", ".cmd", ".sh", ".ps1", ".js", ".mjs", ".ts",
+            ".html", ".htm", ".cshtml", ".php", ".py", ".rb", ".pl", ".jar"
+        };
+
+        private static bool TryValidateImageFile(IFormFile file, out string ext, out string errorMessage)
+        {
+            ext = Path.GetExtension(file.FileName ?? "").ToLowerInvariant();
+            var ct = (file.ContentType ?? "").ToLowerInvariant();
+
+            if (!string.IsNullOrEmpty(ext) && BlockedUploadExtensions.Contains(ext))
+            {
+                errorMessage = $"Security Alert: File type '{ext}' is not permitted.";
+                return false;
+            }
+
+            var hasImageMime = ct.StartsWith("image/");
+            var isKnownImageExt = !string.IsNullOrEmpty(ext) && AllowedImageExtensions.Contains(ext);
+            if (!isKnownImageExt && !hasImageMime)
+            {
+                errorMessage = $"Unsupported file type '{(string.IsNullOrEmpty(ext) ? ct : ext)}'. Please upload an image file (JPG, PNG, WebP, HEIC, AVIF, GIF, BMP, TIFF, etc.).";
+                return false;
+            }
+
+            // Allow known image extensions even if mobile/desktop browser sends empty or generic octet-stream MIME
+            if (!isKnownImageExt && !string.IsNullOrEmpty(ct) && !hasImageMime && !ct.Contains("octet-stream"))
+            {
+                errorMessage = $"Invalid MIME type '{file.ContentType}'. Must be an image file.";
+                return false;
+            }
+
+            errorMessage = string.Empty;
+            return true;
+        }
 
         private static ImageUploadParams BuildCloudinaryUploadParams(string fileName, Stream stream, string folder, string ext)
         {
+            var safeName = string.IsNullOrEmpty(ext) ? $"{fileName}.png" : fileName;
             var p = new ImageUploadParams
             {
-                File = new FileDescription(fileName, stream),
+                File = new FileDescription(safeName, stream),
                 Folder = folder,
                 Overwrite = true
             };
-            // Convert Apple HEIC/HEIF and AVIF uploads to standard JPG so all desktop/mobile browsers render them reliably
-            if (ext == ".heic" || ext == ".heif" || ext == ".avif")
+            // Convert non-web formats (HEIC/HEIF/AVIF/TIFF/BMP/RAW/JXL/etc.) to standard JPG for universal browser rendering
+            if (string.IsNullOrEmpty(ext) || !WebSafeImageExtensions.Contains(ext))
             {
                 p.Format = "jpg";
             }
@@ -427,16 +466,9 @@ namespace SAT1.Controllers
                 return BadRequest(new { success = false, message = $"File '{file.FileName}' exceeds 15 MB." });
             }
 
-            var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
-            if (!AllowedImageExtensions.Contains(ext))
+            if (!TryValidateImageFile(file, out var ext, out var validationError))
             {
-                return BadRequest(new { success = false, message = $"Invalid file type '{ext}'. Supported formats: JPG, PNG, WebP, HEIC, AVIF." });
-            }
-
-            var ct = (file.ContentType ?? "").ToLowerInvariant();
-            if (!string.IsNullOrEmpty(ct) && !ct.Contains("image") && !ct.Contains("octet-stream"))
-            {
-                return BadRequest(new { success = false, message = "Invalid MIME type. Must be an image file." });
+                return BadRequest(new { success = false, message = validationError });
             }
 
             try

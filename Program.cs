@@ -507,8 +507,8 @@ app.Use(async (context, next) =>
         context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
         context.Response.Headers["Permissions-Policy"] = "geolocation=(), camera=(), microphone=()";
         context.Response.Headers["Content-Security-Policy"] = isLocal
-            ? "default-src 'self' http: https: data: wss: ws: 'unsafe-inline' 'unsafe-eval'; connect-src 'self' http: https: wss: ws: data:;"
-            : "default-src 'self' https: data: wss: ws: 'unsafe-inline' 'unsafe-eval'; connect-src 'self' https: wss: ws: data:; upgrade-insecure-requests;";
+            ? "default-src 'self' http: https: data: blob: wss: ws: 'unsafe-inline' 'unsafe-eval'; connect-src 'self' http: https: wss: ws: data: blob:;"
+            : "default-src 'self' https: data: blob: wss: ws: 'unsafe-inline' 'unsafe-eval'; connect-src 'self' https: wss: ws: data: blob:; upgrade-insecure-requests;";
         return Task.CompletedTask;
     });
     await next();
